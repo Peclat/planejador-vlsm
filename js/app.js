@@ -1,9 +1,12 @@
 /*
  * Página do planejador: lê o formulário, chama o cálculo (vlsm.js) e o
- * gerador de comandos (comandos.js) e desenha o resultado.
+ * gerador de comandos (comandos.js) e desenha o resultado, com a conta
+ * passo a passo (explicacao.js). Também troca entre o planejador e o
+ * desafio do dia (tela-desafio.js).
  *
  * Depois da primeira edição, o plano também vai para o endereço da página
  * (depois do #), então dá para compartilhar um plano mandando o link.
+ * O desafio usa #desafio e #treino no mesmo lugar.
  */
 (function () {
   'use strict';
@@ -11,10 +14,28 @@
   const VLSM = globalThis.VLSM;
   const Comandos = globalThis.Comandos;
   const EXEMPLO = globalThis.EXEMPLO;
+  const Explicacao = globalThis.Explicacao;
+  const TelaDesafio = globalThis.TelaDesafio;
 
   const $ = (seletor) => document.querySelector(seletor);
+  const TITULO = document.title;
 
   const el = {
+    vistaPlanejador: $('#vista-planejador'),
+    vistaDesafio: $('#vista-desafio'),
+    abaPlanejador: $('#aba-planejador'),
+    abaDesafio: $('#aba-desafio'),
+    faixa: $('#faixa-desafio'),
+    painelPlano: $('#painel-plano'),
+    comparacao: $('#comparacao'),
+    abrirPassos: $('#abrir-passos'),
+    verPassos: $('#ver-passos'),
+    passos: $('#passo-a-passo'),
+    passosContador: $('#passos-contador'),
+    passosConteudo: $('#passos-conteudo'),
+    passoAnterior: $('#passo-anterior'),
+    passoProximo: $('#passo-proximo'),
+    passoTocar: $('#passo-tocar'),
     rede: $('#rede-base'),
     lista: $('#lista-setores'),
     listaLocais: $('#locais'),
@@ -81,8 +102,12 @@
   let localCentral = '';
   let locaisAtuais = '';
   let ultimoPlano = null;
+  let ultimasCores = null;
   let infoDosBlocos = new Map();
   let espera = null;
+  let passos = [];
+  let passo = null; // índice do passo aberto; null com o passo a passo fechado
+  let tocando = null;
 
   // ---------- utilidades ----------
 
@@ -544,7 +569,7 @@
       el.legenda.append(li);
     };
     for (const local of cores.legenda) item('', local.cor, local.rotulo);
-    item('amostra-sobra', cores.primeira.cor, 'Parte clara: sobra dentro do bloco');
+    item('amostra-sobra', cores.primeira.cor, 'Parte apagada: sobra dentro do bloco');
     if (plano.livre > 0) item('amostra-livre', null, 'Livre');
   }
 
@@ -613,6 +638,135 @@
       linhas.push([s.nome, s.local, s.vlan === null ? '' : s.vlan, s.hosts, s.rede, '/' + s.prefixo, s.mascara, s.gateway, s.primeiro, s.ultimo, s.broadcast, s.sobra]);
     }
     return linhas.map((l) => l.join('\t')).join('\n');
+  }
+
+  // ---------- passo a passo ----------
+
+  // Quantos blocos já foram distribuídos no passo e qual deles está em foco.
+  function situacaoDoPasso(p) {
+    if (!p || p.tipo === 'ordem') return { alocados: 0, atual: null };
+    if (p.tipo === 'subrede') return { alocados: p.indice + 1, atual: String(p.indice) };
+    return { alocados: Infinity, atual: 'livre' };
+  }
+
+  // Na barra e na tabela, o que ainda não foi distribuído fica apagado.
+  function marcarPasso() {
+    const aberto = passo !== null && passos.length > 0;
+    const s = aberto ? situacaoDoPasso(passos[passo]) : null;
+    el.barra.classList.toggle('em-passos', aberto);
+    el.corpoTabela.classList.toggle('em-passos', aberto);
+    for (const bloco of el.barra.querySelectorAll('.bloco')) {
+      const i = bloco.dataset.indice;
+      const pendente = aberto && (i === 'livre' ? s.atual !== 'livre' : Number(i) >= s.alocados);
+      bloco.classList.toggle('pendente', pendente);
+      bloco.classList.toggle('atual', aberto && s.atual === i);
+    }
+    for (const tr of el.corpoTabela.querySelectorAll('tr')) {
+      const i = Number(tr.dataset.indice);
+      tr.classList.toggle('pendente', aberto && i >= s.alocados);
+      tr.classList.toggle('atual', aberto && s.atual === String(i));
+    }
+  }
+
+  // Bits de rede e de host separados, com o ponto dos octetos no lugar.
+  function linhaBinaria(rotulo, valor, prefixo) {
+    let rede = '';
+    let host = '';
+    let contados = 0;
+    for (const c of valor.bits) {
+      if (contados < prefixo) rede += c;
+      else host += c;
+      if (c !== '.') contados++;
+    }
+    const linha = criar('div', 'binario-linha');
+    const bits = criar('code', 'binario-bits');
+    bits.append(criar('span', 'bits-rede', rede), criar('span', 'bits-host', host));
+    linha.append(criar('span', 'binario-rotulo', rotulo), bits, criar('code', 'binario-decimal', valor.decimal));
+    return linha;
+  }
+
+  function desenharPasso() {
+    const p = passos[passo];
+    const ultimo = passos.length - 1;
+    el.passosContador.textContent = 'Passo ' + (passo + 1) + ' de ' + passos.length;
+    el.passoAnterior.disabled = passo === 0;
+    el.passoProximo.disabled = passo === ultimo;
+    el.passoTocar.textContent = tocando ? 'Pausar' : passo === ultimo ? 'Ver de novo' : 'Reproduzir';
+
+    const conteudo = el.passosConteudo;
+    conteudo.textContent = '';
+    conteudo.append(criar('h3', 'passos-titulo', p.titulo));
+    if (p.texto) conteudo.append(criar('p', 'passos-texto', p.texto));
+    if (p.itens) {
+      const lista = criar('ol', 'passos-ordem');
+      for (const texto of p.itens) lista.append(criar('li', '', texto));
+      conteudo.append(lista);
+    }
+    if (p.linhas) {
+      const lista = criar('ul', 'passos-linhas');
+      for (const texto of p.linhas) lista.append(criar('li', '', texto));
+      conteudo.append(lista);
+    }
+    if (p.binario) {
+      const s = ultimoPlano.subredes[p.indice];
+      const binario = criar('div', 'binario');
+      binario.style.setProperty('--cor', ultimasCores.mapa.get(s.local.toLowerCase()).cor);
+      const b = p.binario;
+      binario.append(
+        linhaBinaria('Máscara', b.mascara, b.prefixo),
+        linhaBinaria('Rede', b.rede, b.prefixo),
+        linhaBinaria('Broadcast', b.broadcast, b.prefixo)
+      );
+      conteudo.append(binario);
+      conteudo.append(criar('p', 'dica binario-dica',
+        'Os ' + b.prefixo + ' primeiros bits são de rede e não mudam. Nos bits de host, destacados, a rede tem tudo em 0 e o broadcast tem tudo em 1.'));
+    }
+    marcarPasso();
+  }
+
+  function irParaPasso(indice, continuarTocando) {
+    if (!passos.length) return;
+    if (!continuarTocando) pararReproducao();
+    passo = Math.max(0, Math.min(indice, passos.length - 1));
+    desenharPasso();
+  }
+
+  function abrirPassos(indice) {
+    if (!ultimoPlano) return;
+    el.passos.hidden = false;
+    el.abrirPassos.setAttribute('aria-pressed', 'true');
+    irParaPasso(indice || 0);
+  }
+
+  function fecharPassos() {
+    pararReproducao();
+    passo = null;
+    el.passos.hidden = true;
+    el.abrirPassos.setAttribute('aria-pressed', 'false');
+    marcarPasso();
+  }
+
+  function pararReproducao() {
+    clearInterval(tocando);
+    tocando = null;
+  }
+
+  function alternarReproducao() {
+    if (tocando) {
+      pararReproducao();
+      desenharPasso();
+      return;
+    }
+    if (passo >= passos.length - 1) passo = 0;
+    tocando = setInterval(function () {
+      if (passo >= passos.length - 1) {
+        pararReproducao();
+        desenharPasso();
+      } else {
+        irParaPasso(passo + 1, true);
+      }
+    }, 2600);
+    desenharPasso();
   }
 
   // ---------- comandos ----------
@@ -742,6 +896,7 @@
   // ---------- atualização ----------
 
   function semPlano(mensagem) {
+    fecharPassos();
     ultimoPlano = null;
     mostrarMensagens(el.mensagens, [], [], [mensagem]);
     el.conteudo.hidden = true;
@@ -750,6 +905,7 @@
     el.dicaColar.hidden = true;
     el.copiarTabela.disabled = true;
     el.copiarLink.disabled = true;
+    el.abrirPassos.disabled = true;
   }
 
   function atualizar() {
@@ -770,6 +926,7 @@
     mostrarMensagens(el.mensagens, plano.erros, plano.avisos, []);
     if (plano.erros.length) {
       el.copiarTabela.disabled = true;
+      el.abrirPassos.disabled = !ultimoPlano;
       if (ultimoPlano) {
         el.conteudo.classList.add('desatualizado');
         el.blocos.classList.add('desatualizado');
@@ -784,16 +941,78 @@
     el.conteudo.hidden = false;
     el.conteudo.classList.remove('desatualizado');
     el.copiarTabela.disabled = false;
+    el.abrirPassos.disabled = false;
 
     const cores = coresPorLocal(plano);
+    ultimasCores = cores;
     desenharResumo(plano);
+    const comparacao = Explicacao.textoDaComparacao(Explicacao.comparacao(plano));
+    el.comparacao.textContent = comparacao;
+    el.comparacao.hidden = !comparacao;
     desenharBarra(plano, cores);
     desenharLegenda(plano, cores);
     desenharLivres(plano);
     desenharTabela(plano, cores);
     esconderDica();
 
+    passos = Explicacao.passos(plano);
+    if (passo !== null) irParaPasso(passo, true);
+
     desenharComandos(Comandos.gerar(plano, estado.comandos));
+  }
+
+  // ---------- planejador e desafio ----------
+
+  function lerRota() {
+    const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (p.has('desafio')) return { vista: 'desafio', tipo: 'desafio', data: p.get('desafio') };
+    if (p.has('treino')) return { vista: 'desafio', tipo: 'treino', semente: p.get('treino'), nivel: p.get('nivel') };
+    return { vista: 'planejador' };
+  }
+
+  function mostrarVista(nome) {
+    const desafio = nome === 'desafio';
+    el.vistaPlanejador.hidden = desafio;
+    el.vistaDesafio.hidden = !desafio;
+    if (desafio) {
+      el.abaDesafio.setAttribute('aria-current', 'page');
+      el.abaPlanejador.removeAttribute('aria-current');
+      pararReproducao();
+    } else {
+      el.abaPlanejador.setAttribute('aria-current', 'page');
+      el.abaDesafio.removeAttribute('aria-current');
+      TelaDesafio.sair();
+      TelaDesafio.desenharFaixa();
+    }
+    document.title = desafio ? 'Desafio de VLSM do dia' : TITULO;
+  }
+
+  function rotear() {
+    const rota = lerRota();
+    if (rota.vista === 'desafio') {
+      const vinhaDoPlanejador = !el.vistaPlanejador.hidden;
+      mostrarVista('desafio');
+      TelaDesafio.abrir(rota);
+      if (vinhaDoPlanejador) window.scrollTo(0, 0);
+    } else {
+      mostrarVista('planejador');
+    }
+  }
+
+  // Chamado pelo desafio: abre o exercício no planejador, já no passo a passo.
+  function abrirNoPlanejador(estado) {
+    aplicarEstado(estado);
+    el.notaExemplo.hidden = true;
+    editado = true;
+    try {
+      history.pushState(null, '', '#' + parametrosDoEstado(lerEstado()));
+    } catch (erro) {
+      // Arquivo aberto do disco em navegador que não deixa mexer no endereço.
+    }
+    mostrarVista('planejador');
+    atualizar();
+    abrirPassos(0);
+    el.painelPlano.scrollIntoView({ block: 'start' });
   }
 
   function agendar() {
@@ -906,17 +1125,67 @@
       realcar(null);
     });
 
+    // Passo a passo
+    el.abrirPassos.addEventListener('click', function () {
+      if (passo === null) abrirPassos(0);
+      else fecharPassos();
+    });
+    el.verPassos.addEventListener('click', function () {
+      abrirPassos(0);
+      el.painelPlano.scrollIntoView({ block: 'start' });
+    });
+    el.passoAnterior.addEventListener('click', function () { irParaPasso(passo - 1); });
+    el.passoProximo.addEventListener('click', function () { irParaPasso(passo + 1); });
+    el.passoTocar.addEventListener('click', alternarReproducao);
+    el.passos.addEventListener('keydown', function (evento) {
+      if (evento.key === 'ArrowRight') {
+        irParaPasso(passo + 1);
+      } else if (evento.key === 'ArrowLeft') {
+        irParaPasso(passo - 1);
+      } else if (evento.key === 'Escape') {
+        fecharPassos();
+        el.abrirPassos.focus();
+      } else {
+        return;
+      }
+      evento.preventDefault();
+    });
+    // Com o passo a passo aberto, clicar num bloco ou numa linha vai para o passo dele.
+    el.barra.addEventListener('click', function (evento) {
+      const bloco = evento.target.closest('.bloco');
+      if (!bloco || passo === null) return;
+      irParaPasso(bloco.dataset.indice === 'livre' ? passos.length - 1 : Number(bloco.dataset.indice) + 1);
+    });
+    el.corpoTabela.addEventListener('click', function (evento) {
+      const linha = evento.target.closest('tr');
+      if (!linha || passo === null) return;
+      irParaPasso(Number(linha.dataset.indice) + 1);
+    });
+
+    // Abas
+    el.abaPlanejador.addEventListener('click', function (evento) {
+      if (!el.vistaPlanejador.hidden) evento.preventDefault();
+    });
+
     window.addEventListener('hashchange', function () {
-      const estado = lerDoEndereco();
-      if (!estado) return;
-      aplicarEstado(estado);
-      el.notaExemplo.hidden = true;
-      editado = true;
-      atualizar();
+      if (lerRota().vista === 'planejador') {
+        const estado = lerDoEndereco();
+        if (estado) {
+          aplicarEstado(estado);
+          el.notaExemplo.hidden = true;
+          editado = true;
+          atualizar();
+        } else if (editado) {
+          // Voltou pela aba: o plano editado volta para o endereço.
+          salvarNoEndereco(lerEstado());
+        }
+      }
+      rotear();
     });
   }
 
   function iniciar() {
+    TelaDesafio.iniciar({ faixa: el.faixa, abrirNoPlanejador: abrirNoPlanejador, copiar: copiar });
     ligarEventos();
     const doEndereco = lerDoEndereco();
     if (doEndereco) {
@@ -928,6 +1197,7 @@
       el.notaExemplo.hidden = false;
     }
     atualizar();
+    rotear();
   }
 
   iniciar();

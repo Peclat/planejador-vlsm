@@ -3,21 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Planejador de VLSM</title>
-  <meta name="description" content="Divide uma rede IPv4 entre setores com VLSM e gera os comandos Cisco de VLANs, subinterfaces e DHCP para o Packet Tracer.">
+  <title>Planejador de VLSM: calculadora de sub-redes com comandos Cisco</title>
+  <meta name="description" content="Calculadora de VLSM em português. Divide a rede entre os setores, explica a conta passo a passo, gera os comandos Cisco para o Packet Tracer e tem um desafio de sub-redes novo todo dia.">
   <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://peclat.github.io/planejador-vlsm/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Planejador de VLSM">
+  <meta property="og:title" content="Planejador de VLSM e desafio do dia">
+  <meta property="og:description" content="Divida a rede entre os setores, veja a conta passo a passo e saia com VLANs, dot1Q e DHCP prontos para o Packet Tracer. Todo dia tem um desafio novo de sub-redes.">
+  <meta property="og:url" content="https://peclat.github.io/planejador-vlsm/">
+  <meta property="og:image" content="https://peclat.github.io/planejador-vlsm/imagens/compartilhar.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Planejador de VLSM: comandos Cisco de uma subinterface e de um pool DHCP e uma barra com o bloco de cada setor numa rede /24">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='10' width='14' height='12' rx='2' fill='%23257de0'/%3E%3Crect x='17' y='10' width='7' height='12' rx='2' fill='%23f47230'/%3E%3Crect x='26' y='10' width='5' height='12' rx='2' fill='%2300b894'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/estilo.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Planejador de VLSM",
+    "url": "https://peclat.github.io/planejador-vlsm/",
+    "description": "Calculadora de VLSM em português com a conta passo a passo, comandos Cisco para o Packet Tracer e um desafio de sub-redes por dia.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Qualquer navegador",
+    "inLanguage": "pt-BR",
+    "isAccessibleForFree": true,
+    "author": { "@type": "Person", "name": "Peclat", "url": "https://github.com/Peclat" }
+  }
+  </script>
 </head>
 <body>
   <header class="topo">
     <div class="largura topo-conteudo">
       <div>
         <h1>Planejador de VLSM</h1>
-        <p class="subtitulo">Divide uma rede IPv4 entre os setores, do maior para o menor, e monta a configuração do switch e do roteador.</p>
+        <p class="subtitulo">Divide uma rede IPv4 entre os setores, mostra a conta passo a passo e monta a configuração do switch e do roteador.</p>
       </div>
       <a class="link-codigo" href="https://github.com/Peclat/planejador-vlsm">Código no GitHub</a>
     </div>
+    <nav class="largura abas" aria-label="Seções">
+      <a class="aba" id="aba-planejador" href="#" aria-current="page">Planejador</a>
+      <a class="aba" id="aba-desafio" href="#desafio">Desafio do dia</a>
+    </nav>
   </header>
 
   <main class="largura">
@@ -25,149 +55,302 @@
       <p class="caixa caixa-erro">Esta página precisa de JavaScript para fazer as contas.</p>
     </noscript>
 
-    <section class="painel" aria-labelledby="titulo-entrada">
-      <div class="painel-topo">
-        <h2 id="titulo-entrada">Rede e setores</h2>
-        <div class="acoes">
-          <button type="button" id="carregar-exemplo" class="botao botao-discreto">Carregar exemplo</button>
-          <button type="button" id="limpar" class="botao botao-discreto">Limpar</button>
-        </div>
-      </div>
+    <div id="vista-planejador" class="vista">
+      <aside id="faixa-desafio" class="faixa-desafio" aria-label="Desafio do dia" hidden></aside>
 
-      <p id="nota-exemplo" class="nota-exemplo" hidden>
-        Exemplo: as 8 VLANs do meu laboratório de matriz e filial no Packet Tracer e o link entre os dois roteadores.
-        No laboratório cada VLAN usa uma /24; aqui todas dividem um /24 só. As quantidades de hosts são simuladas.
-        <a href="https://github.com/Peclat/enterprise-network-packet-tracer">Ver o laboratório</a>
-      </p>
-
-      <div class="campo campo-rede">
-        <label for="rede-base">Rede base</label>
-        <input id="rede-base" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.10.0/24">
-        <p class="dica">Vale também a máscara por extenso: 192.168.10.0 255.255.255.0.</p>
-      </div>
-
-      <div class="setores" role="group" aria-label="Setores">
-        <div class="linha-setor cabecalho" aria-hidden="true">
-          <span>Setor</span>
-          <span>Local</span>
-          <span>VLAN</span>
-          <span>Hosts</span>
-          <span class="centro">DHCP</span>
-          <span></span>
-        </div>
-        <div id="lista-setores"></div>
-        <datalist id="locais"></datalist>
-        <button type="button" id="adicionar-setor" class="botao botao-discreto">Adicionar setor</button>
-      </div>
-
-      <fieldset class="opcoes">
-        <legend class="sr-only">Opções do cálculo</legend>
-        <div class="opcoes-linha">
-          <div class="grupo-radio">
-            <span class="rotulo" id="rotulo-gateway">Gateway</span>
-            <label><input type="radio" name="gateway" value="primeiro" checked> primeiro IP útil</label>
-            <label><input type="radio" name="gateway" value="ultimo"> último IP útil</label>
+      <section class="painel" aria-labelledby="titulo-entrada">
+        <div class="painel-topo">
+          <h2 id="titulo-entrada">Rede e setores</h2>
+          <div class="acoes">
+            <button type="button" id="carregar-exemplo" class="botao botao-discreto">Carregar exemplo</button>
+            <button type="button" id="limpar" class="botao botao-discreto">Limpar</button>
           </div>
-          <label class="marcar">
-            <input type="checkbox" id="somar-gateway">
-            Somar o gateway aos hosts
-          </label>
         </div>
-        <p class="dica">Marque se o número de hosts não inclui o roteador. Setor com 2 hosts e sem VLAN conta como link ponto a ponto e fica de fora.</p>
-        <p class="dica">Local e VLAN são opcionais. O local separa os comandos por roteador.</p>
-      </fieldset>
-    </section>
 
-    <section class="painel" aria-labelledby="titulo-resultado">
-      <div class="painel-topo">
-        <h2 id="titulo-resultado">Plano de endereçamento</h2>
-        <div class="acoes">
-          <button type="button" id="copiar-link" class="botao botao-discreto">Copiar link do plano</button>
-          <button type="button" id="copiar-tabela" class="botao botao-discreto">Copiar tabela</button>
+        <p id="nota-exemplo" class="nota-exemplo" hidden>
+          Exemplo: as 8 VLANs do meu laboratório de matriz e filial no Packet Tracer e o link entre os dois roteadores.
+          No laboratório cada VLAN usa uma /24; aqui todas dividem um /24 só. As quantidades de hosts são simuladas.
+          <a href="https://github.com/Peclat/enterprise-network-packet-tracer">Ver o laboratório</a>
+        </p>
+
+        <div class="campo campo-rede">
+          <label for="rede-base">Rede base</label>
+          <input id="rede-base" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.10.0/24">
+          <p class="dica">Vale também a máscara por extenso: 192.168.10.0 255.255.255.0.</p>
         </div>
-      </div>
 
-      <div id="mensagens" aria-live="polite"></div>
-
-      <div id="conteudo-resultado" hidden>
-        <p id="resumo" class="resumo"></p>
-        <div class="barra-area" id="barra-area">
-          <div id="barra" class="barra" role="list"></div>
-          <div id="dica-barra" class="dica-flutuante" role="tooltip" hidden></div>
+        <div class="setores" role="group" aria-label="Setores">
+          <div class="linha-setor cabecalho" aria-hidden="true">
+            <span>Setor</span>
+            <span>Local</span>
+            <span>VLAN</span>
+            <span>Hosts</span>
+            <span class="centro">DHCP</span>
+            <span></span>
+          </div>
+          <div id="lista-setores"></div>
+          <datalist id="locais"></datalist>
+          <button type="button" id="adicionar-setor" class="botao botao-discreto">Adicionar setor</button>
         </div>
-        <ul id="legenda" class="legenda"></ul>
-        <p id="livres" class="livres"></p>
+
+        <fieldset class="opcoes">
+          <legend class="sr-only">Opções do cálculo</legend>
+          <div class="opcoes-linha">
+            <div class="grupo-radio">
+              <span class="rotulo" id="rotulo-gateway">Gateway</span>
+              <label><input type="radio" name="gateway" value="primeiro" checked> primeiro IP útil</label>
+              <label><input type="radio" name="gateway" value="ultimo"> último IP útil</label>
+            </div>
+            <label class="marcar">
+              <input type="checkbox" id="somar-gateway">
+              Somar o gateway aos hosts
+            </label>
+          </div>
+          <p class="dica">Marque se o número de hosts não inclui o roteador. Setor com 2 hosts e sem VLAN conta como link ponto a ponto e fica de fora.</p>
+          <p class="dica">Local e VLAN são opcionais. O local separa os comandos por roteador.</p>
+        </fieldset>
+      </section>
+
+      <section class="painel" id="painel-plano" aria-labelledby="titulo-resultado">
+        <div class="painel-topo">
+          <h2 id="titulo-resultado">Plano de endereçamento</h2>
+          <div class="acoes">
+            <button type="button" id="abrir-passos" class="botao botao-discreto" aria-pressed="false" aria-controls="passo-a-passo">Passo a passo</button>
+            <button type="button" id="copiar-link" class="botao botao-discreto">Copiar link do plano</button>
+            <button type="button" id="copiar-tabela" class="botao botao-discreto">Copiar tabela</button>
+          </div>
+        </div>
+
+        <div id="mensagens" aria-live="polite"></div>
+
+        <div id="conteudo-resultado" hidden>
+          <p id="resumo" class="resumo"></p>
+          <p id="comparacao" class="comparacao" hidden></p>
+
+          <div id="passo-a-passo" class="passos" hidden>
+            <div class="passos-topo">
+              <span id="passos-contador" class="passos-contador"></span>
+              <div class="passos-controles">
+                <button type="button" id="passo-anterior" class="botao botao-discreto">Anterior</button>
+                <button type="button" id="passo-tocar" class="botao botao-discreto">Reproduzir</button>
+                <button type="button" id="passo-proximo" class="botao">Próximo</button>
+              </div>
+            </div>
+            <div id="passos-conteudo" aria-live="polite"></div>
+          </div>
+
+          <div class="barra-area" id="barra-area">
+            <div id="barra" class="barra" role="list"></div>
+            <div id="dica-barra" class="dica-flutuante" role="tooltip" hidden></div>
+          </div>
+          <ul id="legenda" class="legenda"></ul>
+          <p id="livres" class="livres"></p>
+          <div class="tabela-rolagem">
+            <table id="tabela" class="tabela">
+              <caption class="sr-only">Sub-redes em ordem de endereço</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setor</th>
+                  <th scope="col" class="num">Hosts</th>
+                  <th scope="col">Rede</th>
+                  <th scope="col">Máscara</th>
+                  <th scope="col">Gateway</th>
+                  <th scope="col">Faixa utilizável</th>
+                  <th scope="col">Broadcast</th>
+                  <th scope="col" class="num">Sobra</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="painel" aria-labelledby="titulo-comandos">
+        <div class="painel-topo">
+          <h2 id="titulo-comandos">Comandos Cisco</h2>
+        </div>
+
+        <div class="opcoes-comandos">
+          <div class="campo">
+            <label for="interface-roteador">Interface do roteador ligada ao switch</label>
+            <input id="interface-roteador" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/0">
+          </div>
+          <div class="campo">
+            <label for="porta-switch">Porta do switch ligada ao roteador</label>
+            <input id="porta-switch" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/1">
+          </div>
+          <div class="campo">
+            <label for="dns">DNS entregue pelo DHCP</label>
+            <input id="dns" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="8.8.8.8">
+            <p class="dica">Em branco, o pool sai sem dns-server.</p>
+          </div>
+          <div class="campo">
+            <label for="reservados">IPs fixos no começo de cada rede</label>
+            <input id="reservados" class="mono" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+            <p class="dica">Ficam fora do DHCP, para servidores e impressoras. O gateway fica fora sempre.</p>
+          </div>
+        </div>
+
+        <fieldset class="dhcp">
+          <legend>Quem entrega o DHCP</legend>
+          <div class="dhcp-opcoes">
+            <label><input type="radio" name="modo-dhcp" value="local" checked> O roteador de cada local</label>
+            <label id="opcao-central"><input type="radio" name="modo-dhcp" value="central"> O roteador de um local, para todos</label>
+            <label><input type="radio" name="modo-dhcp" value="servidor"> Um servidor DHCP</label>
+          </div>
+          <div class="dhcp-campos">
+            <div class="campo" id="campo-dhcp-local" hidden>
+              <label for="dhcp-local">Local do roteador central</label>
+              <select id="dhcp-local"></select>
+            </div>
+            <div class="campo" id="campo-dhcp-ip" hidden>
+              <label for="dhcp-ip" id="rotulo-dhcp-ip">IP do servidor DHCP</label>
+              <input id="dhcp-ip" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10.0.0.1">
+            </div>
+          </div>
+          <p class="dica" id="dica-dhcp"></p>
+        </fieldset>
+
+        <div id="mensagens-comandos" aria-live="polite"></div>
+        <p class="dica dica-colar" id="dica-colar" hidden>Cole cada bloco na CLI do equipamento, no modo usuário ou privilegiado.</p>
+        <div id="blocos-comandos"></div>
+
+        <details class="glossario">
+          <summary>O que cada comando faz</summary>
+          <dl>
+            <dt><code>enable</code> e <code>configure terminal</code></dt>
+            <dd>Entram no modo privilegiado e depois no modo de configuração.</dd>
+            <dt><code>vlan 10</code> e <code>name ADMINISTRACAO</code></dt>
+            <dd>Criam a VLAN no switch e dão um nome a ela.</dd>
+            <dt><code>switchport mode trunk</code></dt>
+            <dd>A porta ligada ao roteador passa a levar várias VLANs no mesmo cabo. Cada quadro sai com uma etiqueta 802.1Q que diz de qual VLAN ele é.</dd>
+            <dt><code>switchport trunk allowed vlan</code></dt>
+            <dd>Deixa passar pelo trunk só as VLANs do plano.</dd>
+            <dt><code>interface GigabitEthernet0/0</code> e <code>no shutdown</code></dt>
+            <dd>Liga a porta física do roteador. As subinterfaces dependem dela.</dd>
+            <dt><code>interface GigabitEthernet0/0.10</code></dt>
+            <dd>Cria uma subinterface, uma interface lógica dentro da física. Com uma por VLAN, um cabo só atende todas as redes: é o router-on-a-stick.</dd>
+            <dt><code>description</code></dt>
+            <dd>Só um rótulo, para quem lê a configuração saber de que setor é aquela interface.</dd>
+            <dt><code>encapsulation dot1Q 10</code></dt>
+            <dd>A subinterface recebe e envia os quadros com a etiqueta da VLAN 10.</dd>
+            <dt><code>ip address</code></dt>
+            <dd>O IP do roteador naquela rede. É o gateway que os PCs da VLAN usam para sair dela.</dd>
+            <dt><code>ip dhcp excluded-address</code></dt>
+            <dd>Endereços que o DHCP nunca entrega: o gateway e os IPs fixos.</dd>
+            <dt><code>ip dhcp pool</code>, com <code>network</code>, <code>default-router</code> e <code>dns-server</code></dt>
+            <dd>A faixa que o roteador empresta por DHCP. Junto com o IP, o PC recebe a máscara, o gateway e o DNS.</dd>
+            <dt><code>ip helper-address</code></dt>
+            <dd>O pedido de DHCP sai em broadcast, e broadcast não passa pelo roteador. Este comando repassa o pedido para o servidor DHCP que está em outra rede.</dd>
+            <dt><code>end</code> e <code>write memory</code></dt>
+            <dd>Saem do modo de configuração e gravam tudo na NVRAM, para a configuração continuar lá depois de reiniciar.</dd>
+          </dl>
+        </details>
+      </section>
+
+      <section class="painel" aria-labelledby="titulo-como">
+        <div class="painel-topo">
+          <h2 id="titulo-como">Como a conta funciona</h2>
+        </div>
+        <p class="como-intro">VLSM é dividir uma rede em sub-redes de tamanhos diferentes, cada uma do tamanho que o setor precisa. Sem VLSM, todas teriam o tamanho da maior, e o espaço acaba rápido.</p>
+        <ol class="como-passos">
+          <li><strong>Conte os endereços.</strong> Some 2 aos hosts de cada setor: um endereço para a rede e outro para o broadcast. 50 hosts pedem 52 endereços.</li>
+          <li><strong>Arredonde para uma potência de 2.</strong> 52 vai para 64, que é 2⁶. São 6 bits de host, então o prefixo é /26 (32 − 6) e a máscara, 255.255.255.192.</li>
+          <li><strong>Ordene do maior para o menor.</strong> Assim cada bloco começa num múltiplo do próprio tamanho e não sobra buraco entre eles.</li>
+          <li><strong>Distribua em sequência.</strong> Cada setor fica com o próximo endereço livre. O primeiro IP útil costuma ser o gateway, e o último endereço do bloco é o broadcast.</li>
+        </ol>
+        <p class="como-acao"><button type="button" id="ver-passos" class="botao botao-discreto">Ver a conta do plano passo a passo</button></p>
+
+        <h3>Tabela de consulta</h3>
+        <p class="dica dica-tabela">O salto é a distância entre o começo de uma rede e o começo da próxima do mesmo tamanho.</p>
         <div class="tabela-rolagem">
-          <table id="tabela" class="tabela">
-            <caption class="sr-only">Sub-redes em ordem de endereço</caption>
+          <table class="tabela tabela-prefixos">
+            <caption class="sr-only">Prefixos de /20 a /30</caption>
             <thead>
               <tr>
-                <th scope="col">Setor</th>
-                <th scope="col" class="num">Hosts</th>
-                <th scope="col">Rede</th>
+                <th scope="col">Prefixo</th>
                 <th scope="col">Máscara</th>
-                <th scope="col">Gateway</th>
-                <th scope="col">Faixa utilizável</th>
-                <th scope="col">Broadcast</th>
-                <th scope="col" class="num">Sobra</th>
+                <th scope="col" class="num">Endereços</th>
+                <th scope="col" class="num">Utilizáveis</th>
+                <th scope="col">Salto</th>
               </tr>
             </thead>
-            <tbody></tbody>
+            <tbody>
+              <tr><td class="mono">/20</td><td class="mono">255.255.240.0</td><td class="num">4.096</td><td class="num">4.094</td><td>16 no 3º octeto</td></tr>
+              <tr><td class="mono">/21</td><td class="mono">255.255.248.0</td><td class="num">2.048</td><td class="num">2.046</td><td>8 no 3º octeto</td></tr>
+              <tr><td class="mono">/22</td><td class="mono">255.255.252.0</td><td class="num">1.024</td><td class="num">1.022</td><td>4 no 3º octeto</td></tr>
+              <tr><td class="mono">/23</td><td class="mono">255.255.254.0</td><td class="num">512</td><td class="num">510</td><td>2 no 3º octeto</td></tr>
+              <tr><td class="mono">/24</td><td class="mono">255.255.255.0</td><td class="num">256</td><td class="num">254</td><td>1 no 3º octeto</td></tr>
+              <tr><td class="mono">/25</td><td class="mono">255.255.255.128</td><td class="num">128</td><td class="num">126</td><td>128 no 4º octeto</td></tr>
+              <tr><td class="mono">/26</td><td class="mono">255.255.255.192</td><td class="num">64</td><td class="num">62</td><td>64 no 4º octeto</td></tr>
+              <tr><td class="mono">/27</td><td class="mono">255.255.255.224</td><td class="num">32</td><td class="num">30</td><td>32 no 4º octeto</td></tr>
+              <tr><td class="mono">/28</td><td class="mono">255.255.255.240</td><td class="num">16</td><td class="num">14</td><td>16 no 4º octeto</td></tr>
+              <tr><td class="mono">/29</td><td class="mono">255.255.255.248</td><td class="num">8</td><td class="num">6</td><td>8 no 4º octeto</td></tr>
+              <tr><td class="mono">/30</td><td class="mono">255.255.255.252</td><td class="num">4</td><td class="num">2</td><td>4 no 4º octeto</td></tr>
+            </tbody>
           </table>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <section class="painel" aria-labelledby="titulo-comandos">
-      <div class="painel-topo">
-        <h2 id="titulo-comandos">Comandos Cisco</h2>
-      </div>
-
-      <div class="opcoes-comandos">
-        <div class="campo">
-          <label for="interface-roteador">Interface do roteador ligada ao switch</label>
-          <input id="interface-roteador" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/0">
-        </div>
-        <div class="campo">
-          <label for="porta-switch">Porta do switch ligada ao roteador</label>
-          <input id="porta-switch" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/1">
-        </div>
-        <div class="campo">
-          <label for="dns">DNS entregue pelo DHCP</label>
-          <input id="dns" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="8.8.8.8">
-          <p class="dica">Em branco, o pool sai sem dns-server.</p>
-        </div>
-        <div class="campo">
-          <label for="reservados">IPs fixos no começo de cada rede</label>
-          <input id="reservados" class="mono" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
-          <p class="dica">Ficam fora do DHCP, para servidores e impressoras. O gateway fica fora sempre.</p>
-        </div>
-      </div>
-
-      <fieldset class="dhcp">
-        <legend>Quem entrega o DHCP</legend>
-        <div class="dhcp-opcoes">
-          <label><input type="radio" name="modo-dhcp" value="local" checked> O roteador de cada local</label>
-          <label id="opcao-central"><input type="radio" name="modo-dhcp" value="central"> O roteador de um local, para todos</label>
-          <label><input type="radio" name="modo-dhcp" value="servidor"> Um servidor DHCP</label>
-        </div>
-        <div class="dhcp-campos">
-          <div class="campo" id="campo-dhcp-local" hidden>
-            <label for="dhcp-local">Local do roteador central</label>
-            <select id="dhcp-local"></select>
+    <div id="vista-desafio" class="vista" hidden>
+      <section class="painel desafio" aria-labelledby="titulo-desafio">
+        <div class="painel-topo desafio-topo">
+          <div>
+            <p id="desafio-rotulo" class="desafio-rotulo"></p>
+            <h2 id="titulo-desafio"></h2>
           </div>
-          <div class="campo" id="campo-dhcp-ip" hidden>
-            <label for="dhcp-ip" id="rotulo-dhcp-ip">IP do servidor DHCP</label>
-            <input id="dhcp-ip" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10.0.0.1">
-          </div>
+          <p id="cronometro" class="cronometro" role="timer" aria-label="Tempo">0:00</p>
         </div>
-        <p class="dica" id="dica-dhcp"></p>
-      </fieldset>
 
-      <div id="mensagens-comandos" aria-live="polite"></div>
-      <p class="dica dica-colar" id="dica-colar" hidden>Cole cada bloco na CLI do equipamento, no modo usuário ou privilegiado.</p>
-      <div id="blocos-comandos"></div>
-    </section>
+        <p class="desafio-regras">Use VLSM: cada setor no menor bloco em que ele cabe, sem sobrepor outro e dentro da rede base. Os hosts já incluem o gateway. Responda com a rede e o prefixo, como <code>192.168.1.64/27</code>.</p>
+
+        <div id="desafio-inicio" class="desafio-inicio">
+          <button type="button" id="desafio-comecar" class="botao botao-grande">Começar</button>
+          <p class="dica">O tempo começa a contar quando você clicar.</p>
+        </div>
+
+        <form id="desafio-form" class="desafio-form" novalidate hidden>
+          <div class="tabela-rolagem">
+            <table class="tabela desafio-tabela">
+              <caption class="sr-only">Setores do desafio e as suas respostas</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setor</th>
+                  <th scope="col" class="num">Hosts</th>
+                  <th scope="col">Rede/prefixo</th>
+                </tr>
+              </thead>
+              <tbody id="desafio-linhas"></tbody>
+            </table>
+          </div>
+          <div id="desafio-aviso" aria-live="polite"></div>
+          <div id="desafio-acoes" class="desafio-acoes">
+            <button type="submit" id="desafio-conferir" class="botao">Conferir</button>
+            <span class="dica">Enter passa para o próximo campo.</span>
+          </div>
+        </form>
+
+        <div id="desafio-resultado" class="desafio-resultado" tabindex="-1" hidden></div>
+      </section>
+
+      <section class="painel" aria-labelledby="titulo-historico">
+        <div class="painel-topo">
+          <h2 id="titulo-historico">Seu histórico</h2>
+        </div>
+        <dl id="numeros" class="numeros"></dl>
+        <p class="dica">Conta só o desafio feito no próprio dia e fica salvo neste navegador.</p>
+
+        <h3 class="treino-titulo">Treinar mais</h3>
+        <p class="dica">Exercícios novos a qualquer hora, sem contar no histórico.</p>
+        <div class="acoes treino-botoes">
+          <button type="button" class="botao botao-discreto" data-nivel="facil">Fácil</button>
+          <button type="button" class="botao botao-discreto" data-nivel="medio">Médio</button>
+          <button type="button" class="botao botao-discreto" data-nivel="dificil">Difícil</button>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="rodape">
@@ -179,6 +362,9 @@
   <script src="js/vlsm.js"></script>
   <script src="js/comandos.js"></script>
   <script src="js/exemplo.js"></script>
+  <script src="js/explicacao.js"></script>
+  <script src="js/desafio.js"></script>
+  <script src="js/tela-desafio.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
