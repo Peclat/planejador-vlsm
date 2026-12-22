@@ -813,10 +813,6 @@ fieldset {
   margin-top: 12px;
 }
 
-.dica-colar {
-  margin: 0 0 4px;
-}
-
 .grupo-comandos {
   margin-top: 18px;
 }
@@ -831,6 +827,11 @@ fieldset {
 @media (min-width: 960px) {
   .lado-a-lado.dois {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  /* Explicado, cada bloco precisa da largura toda: o código de um lado e o texto do outro. */
+  .explicando .lado-a-lado.dois {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -937,6 +938,435 @@ fieldset {
 .glossario code {
   font-size: 0.8125rem;
   color: var(--tinta);
+}
+
+/* Botões "?" e o balão de ajuda */
+
+.com-ajuda {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rotulo-linha {
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* O rótulo fica em linha, para o "?" vir logo depois da última palavra. */
+.campo .rotulo-linha label {
+  display: inline;
+  margin: 0 2px 0 0;
+}
+
+.ajuda {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tinta-2);
+  vertical-align: middle;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ajuda > span {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 50%;
+}
+
+.ajuda:hover > span,
+.ajuda[aria-expanded="true"] > span {
+  color: var(--tinta);
+  background: var(--linha);
+  border-color: var(--tinta-2);
+}
+
+.balao {
+  position: fixed;
+  z-index: 50;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  font-weight: 400;
+  white-space: normal;
+  text-align: left;
+  color: var(--tinta);
+  background: var(--superficie);
+  border: 1px solid var(--linha-forte);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+
+.balao p {
+  margin: 0;
+}
+
+.balao p + p {
+  margin-top: 6px;
+}
+
+.balao .balao-titulo {
+  font-weight: 650;
+}
+
+.legenda .legenda-ajuda {
+  gap: 2px;
+}
+
+/* Comandos explicados parte por parte */
+
+.comandos-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 4px;
+}
+
+.comandos-topo .dica {
+  margin: 0;
+}
+
+#explicar-comandos[aria-pressed="true"] {
+  color: var(--superficie);
+  background: var(--tinta);
+  border-color: var(--tinta);
+}
+
+.partes {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explicando .codigo-inteiro {
+  display: none;
+}
+
+.explicando .partes {
+  display: block;
+}
+
+.parte {
+  display: grid;
+  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+  gap: 4px 22px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--codigo-linha);
+}
+
+.parte:first-child {
+  border-top: 0;
+}
+
+.bloco-codigo .parte-codigo {
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--codigo-tinta);
+}
+
+.parte-texto {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--codigo-tinta-2);
+}
+
+/* Tutorial para iniciantes */
+
+.tutorial {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.tutorial-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.tutorial-topo .dica {
+  margin-top: 2px;
+}
+
+.tutorial-corpo {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+}
+
+.tutorial-navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.tutorial-trilha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-trilha-botao {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tinta-2);
+  background: transparent;
+  border: 1px solid var(--linha-forte);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.tutorial-trilha-botao:hover {
+  color: var(--tinta);
+  background: var(--linha);
+}
+
+.tutorial-trilha-botao[aria-current="step"] {
+  color: var(--superficie);
+  background: var(--tinta);
+  border-color: var(--tinta);
+}
+
+.tutorial-passo {
+  min-height: 17rem;
+}
+
+.tutorial-titulo {
+  margin: 0 0 8px;
+}
+
+.tutorial-texto {
+  max-width: 75ch;
+  margin: 0 0 10px;
+}
+
+.tutorial-passo .dica {
+  max-width: 75ch;
+  margin: 0 0 10px;
+}
+
+.tutorial-destaque {
+  max-width: 75ch;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  font-weight: 600;
+  background: var(--pagina);
+  border-left: 3px solid var(--serie-1);
+  border-radius: 4px;
+}
+
+.tutorial-destaque code {
+  font-size: 0.9375rem;
+}
+
+.tutorial-subtitulo {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tutorial-lista {
+  max-width: 75ch;
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.tutorial-lista li + li {
+  margin-top: 3px;
+}
+
+.tutorial-formulas {
+  display: inline-grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+
+.tutorial-formula {
+  margin: 0;
+}
+
+.tutorial-faixa {
+  display: flex;
+  gap: 2px;
+  max-width: 640px;
+  margin: 4px 0 12px;
+}
+
+.tutorial-faixa-parte {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 9px;
+  background: var(--livre);
+  border-radius: 4px;
+}
+
+.tutorial-faixa-gateway {
+  background: color-mix(in srgb, var(--serie-1) 38%, var(--superficie));
+}
+
+.tutorial-faixa-hosts {
+  flex: 1 1 auto;
+  background: color-mix(in srgb, var(--serie-1) 20%, var(--superficie));
+}
+
+.tutorial-faixa-nome {
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.tutorial-faixa-valor {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+}
+
+.tutorial-faixa-gateway .tutorial-faixa-valor,
+.tutorial-faixa-hosts .tutorial-faixa-valor {
+  color: var(--tinta);
+}
+
+.tutorial-termos {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 6px 18px;
+  max-width: 62rem;
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+}
+
+.tutorial-termos dt code {
+  font-size: 0.8125rem;
+}
+
+.tutorial-termos dd {
+  margin: 0;
+  color: var(--tinta-2);
+}
+
+.tutorial-binario {
+  margin: 0 0 8px;
+}
+
+.tutorial-tabela {
+  max-width: 34rem;
+  margin-bottom: 12px;
+}
+
+.tutorial-soma {
+  max-width: 48rem;
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.tutorial-soma li {
+  margin: 5px 0;
+}
+
+.tutorial-seta {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.tutorial-conta {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+}
+
+.tutorial-barra {
+  max-width: 640px;
+  margin: 0 0 14px;
+}
+
+.tutorial-barra .exemplo-barra {
+  margin: 0 0 3px;
+}
+
+.tutorial .exemplo-bloco {
+  background: var(--serie-1);
+}
+
+.tutorial-regua {
+  position: relative;
+  height: 16px;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  color: var(--tinta-2);
+}
+
+.tutorial-regua > span {
+  position: absolute;
+  top: 0;
+}
+
+.tutorial-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+#tutorial-preencher {
+  margin-left: auto;
+}
+
+.tutorial-aviso {
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+}
+
+.tutorial-aviso:empty {
+  margin: 0;
+}
+
+.tutorial-aviso-acoes {
+  margin-top: 8px;
 }
 
 /* Faixa do desafio no planejador */
@@ -1106,7 +1536,7 @@ fieldset {
   cursor: pointer;
 }
 
-.tabela tbody tr.pendente td {
+.tabela tbody.em-passos tr.pendente td {
   opacity: 0.35;
 }
 
@@ -1146,7 +1576,15 @@ fieldset {
 /* Desafio */
 
 .desafio-topo {
+  display: flex;
   align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.desafio-cabeca {
+  min-width: 0;
 }
 
 .desafio-rotulo {
@@ -1158,6 +1596,17 @@ fieldset {
 
 .desafio h2 {
   font-size: 1.3rem;
+}
+
+.desafio-lado {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.relogio {
+  position: relative;
 }
 
 .cronometro {
@@ -1174,6 +1623,122 @@ fieldset {
   color: var(--tinta-2);
 }
 
+.penalidade {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--erro-texto);
+}
+
+.penalidade.animar {
+  animation: subir 1.4s ease-out both;
+}
+
+@keyframes subir {
+  0% { opacity: 0; transform: translateY(6px); }
+  15% { opacity: 1; transform: translateY(0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+
+.botao-regras {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: var(--tinta);
+  background: transparent;
+  border: 1px solid var(--linha-forte);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.botao-regras:hover {
+  background: var(--linha);
+}
+
+.desafio-inicio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 0 8px;
+  text-align: center;
+}
+
+.inicio-numero {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.inicio-data {
+  margin: 0 0 14px;
+  color: var(--tinta-2);
+}
+
+.inicio-data::first-letter {
+  text-transform: uppercase;
+}
+
+.desafio-inicio .dica {
+  max-width: 46ch;
+  margin-top: 10px;
+}
+
+.inicio-chamada {
+  max-width: 40ch;
+  margin: 0 0 16px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.botao-jogar {
+  min-width: 200px;
+  padding: 12px 32px;
+  font-size: 1.0625rem;
+}
+
+.desafio-inicio .inicio-regras {
+  margin: 2px 0 0;
+}
+
+/* Quantos endereços tem cada prefixo: consulta rápida durante o jogo */
+
+.tamanhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta-2);
+}
+
+.tamanhos li {
+  padding: 2px 8px;
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+}
+
+.tamanho-prefixo {
+  font-weight: 700;
+  color: var(--tinta);
+}
+
 .desafio-regras {
   max-width: 75ch;
   margin: 0 0 16px;
@@ -1184,21 +1749,133 @@ fieldset {
   color: var(--tinta);
 }
 
-.desafio-inicio,
+/* Barra da rede base, que se preenche com as respostas */
+
+.mapa {
+  margin: 0 0 14px;
+}
+
+.mapa-barra {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+  background: var(--livre);
+  border-radius: 6px;
+}
+
+.mapa-bloco {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  min-width: 3px;
+  overflow: hidden;
+  background: var(--serie-1);
+  border-right: 2px solid var(--superficie);
+  border-radius: 4px;
+  container-type: inline-size;
+  transition: left 0.15s ease-out, width 0.15s ease-out;
+}
+
+.mapa-bloco.errado,
+.mapa-bloco.sobreposto {
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--erro) 85%, var(--superficie)) 0 5px,
+    color-mix(in srgb, var(--erro) 45%, var(--superficie)) 5px 10px);
+}
+
+.mapa-bloco.sobreposto {
+  opacity: 0.85;
+}
+
+/* Depois de conferir, a linha certa fica verde mesmo se um bloco errado passar por cima dela. */
+.mapa-bloco.certo {
+  background: var(--certo);
+  opacity: 1;
+}
+
+.mapa-rotulo {
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: #ffffff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 44px) {
+  .mapa-rotulo {
+    display: none;
+  }
+}
+
+.mapa-limites {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--tinta-2);
+}
+
+.mapa-resumo {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabela de respostas */
+
 .desafio-acoes {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+  margin: 14px -24px -24px;
+  padding: 12px 24px;
+  background: var(--superficie);
+  border-top: 1px solid var(--linha);
+  border-radius: 0 0 8px 8px;
 }
 
-.desafio-inicio .dica,
 .desafio-acoes .dica {
   margin: 0;
 }
 
-.desafio-acoes {
+.botao-texto {
+  margin-left: auto;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.botao-texto:hover {
+  color: var(--tinta);
+}
+
+.confirmar {
   margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--pagina);
+  border: 1px solid var(--linha-forte);
+  border-radius: 8px;
+}
+
+.confirmar p {
+  margin: 0 0 10px;
 }
 
 .desafio-tabela td {
@@ -1231,14 +1908,31 @@ fieldset {
   border-color: var(--erro);
 }
 
+.desafio-tabela tr.pendente input {
+  border-color: var(--aviso);
+}
+
 .correcao {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
   max-width: 66ch;
-  margin-top: 6px;
   font-size: 0.8125rem;
+}
+
+.correcao:not(:empty) {
+  margin-top: 6px;
+}
+
+.correcao.nova {
+  animation: aparecer 0.22s ease-out both;
+  animation-delay: calc(var(--ordem, 0) * 45ms);
+}
+
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
 }
 
 .status {
@@ -1260,6 +1954,10 @@ fieldset {
   color: var(--erro-texto);
 }
 
+.status-aviso svg {
+  color: var(--aviso);
+}
+
 .esperado {
   flex-basis: 100%;
   color: var(--tinta-2);
@@ -1269,52 +1967,105 @@ fieldset {
   margin: 12px 0 0;
 }
 
+/* Fim do jogo */
+
 .desafio-resultado {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--linha);
+  margin: 4px 0 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--linha);
+}
+
+/* Na tela final, as instruções do jogo saem e fica só a correção. */
+.desafio-form.terminado .desafio-regras,
+.desafio-form.terminado .tamanhos {
+  display: none;
 }
 
 .desafio-resultado:focus {
   outline: none;
 }
 
-.placar {
+.desafio-resultado.aparece {
+  animation: aparecer 0.3s ease-out both;
+}
+
+.final-titulo {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 1.15rem;
 }
 
-.placar-numero {
-  margin: 0;
-  font-size: 1.35rem;
-}
-
-.placar-numero strong {
-  font-weight: 700;
-}
-
-.quadrados {
+.final-titulo .icone {
   display: inline-flex;
-  gap: 4px;
 }
 
-.quadrado {
-  width: 16px;
-  height: 16px;
-  background: var(--certo);
-  border-radius: 3px;
+.final-titulo svg {
+  width: 20px;
+  height: 20px;
 }
 
-.quadrado.errado {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--erro);
+.final-certo .icone {
+  color: var(--certo);
 }
 
-.placar-frase {
-  margin: 6px 0 14px;
+.final-fim .icone {
+  color: var(--erro-texto);
+}
+
+.final-numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.final-numero {
+  padding: 10px 12px;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+
+.final-numero dt {
+  font-size: 0.75rem;
   color: var(--tinta-2);
+}
+
+.final-numero dd {
+  margin: 2px 0 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.final-detalhe {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--tinta-2);
+}
+
+.previa {
+  margin: 14px 0 12px;
+}
+
+.previa .dica {
+  margin: 0 0 4px;
+}
+
+.previa-texto {
+  max-width: 64ch;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 6px;
 }
 
 .nota-linkedin,
@@ -1326,8 +2077,8 @@ fieldset {
   font-variant-numeric: tabular-nums;
 }
 
-.outro-treino {
-  margin-top: 12px;
+.proximo-desafio .botao-texto {
+  margin-left: 0;
 }
 
 .numeros {
@@ -1364,6 +2115,167 @@ fieldset {
   margin-top: 10px;
 }
 
+/* Como jogar */
+
+.regras {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow-y: auto;
+  color: var(--tinta);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.regras::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.regras[open] {
+  animation: aparecer 0.2s ease-out both;
+}
+
+.regras-caixa {
+  padding: 18px 22px 22px;
+}
+
+.regras-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.regras-fechar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  color: var(--tinta-2);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.regras-fechar:hover {
+  color: var(--tinta);
+  background: var(--linha);
+}
+
+.regras p {
+  margin: 0 0 12px;
+}
+
+.regras-intro {
+  color: var(--tinta-2);
+}
+
+.regras-passos {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+
+.regras-passos li {
+  margin: 6px 0;
+}
+
+.regras-passos code,
+.regras-exemplo code {
+  font-size: 0.875rem;
+}
+
+.regras-exemplo {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+}
+
+.regras-exemplo figcaption {
+  font-size: 0.875rem;
+}
+
+.exemplo-barra {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  margin: 10px 0 8px;
+}
+
+.exemplo-bloco,
+.exemplo-livre {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  border-radius: 4px;
+  container-type: inline-size;
+}
+
+.exemplo-bloco {
+  flex: none;
+  color: #ffffff;
+  background: var(--certo);
+}
+
+.exemplo-livre {
+  flex: 1 1 0;
+  font-weight: 550;
+  color: var(--tinta-2);
+  background: var(--livre);
+}
+
+.exemplo-bloco > span,
+.exemplo-livre > span {
+  padding: 0 6px;
+}
+
+@container (max-width: 30px) {
+  .exemplo-bloco > span {
+    display: none;
+  }
+}
+
+.exemplo-linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exemplo-linhas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 6px 0;
+  font-size: 0.875rem;
+}
+
+.exemplo-setor {
+  min-width: 8.5em;
+}
+
+.exemplo-conta {
+  margin: 8px 0 0 !important;
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+}
+
+.regras-rodape {
+  font-size: 0.875rem;
+  color: var(--tinta-2);
+}
+
 /* Rodapé */
 
 .rodape {
@@ -1394,8 +2306,40 @@ fieldset {
     padding: 16px 14px 18px;
   }
 
+  .desafio-acoes {
+    margin: 14px -14px -18px;
+    padding: 10px 14px;
+  }
+
+  /* No celular, o cabeçalho das colunas vira uma linha com a ajuda de cada campo. */
   .linha-setor.cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin: 0;
+    padding: 0 0 8px;
+    border-top: 0;
+  }
+
+  .linha-setor.cabecalho > span:last-child {
     display: none;
+  }
+
+  .parte {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tutorial-termos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .tutorial-termos dd {
+    margin-bottom: 8px;
+  }
+
+  #tutorial-preencher {
+    margin-left: 0;
   }
 
   .linha-setor {
@@ -1521,6 +2465,22 @@ fieldset {
     min-width: 9.5rem;
     max-width: none;
   }
+
+  .desafio-lado {
+    gap: 8px;
+  }
+
+  .inicio-numero {
+    font-size: 2.1rem;
+  }
+
+  .botao-texto {
+    margin-left: 0;
+  }
+
+  .regras-caixa {
+    padding: 14px 16px 18px;
+  }
 }
 
 @media (max-width: 360px) {
@@ -1533,13 +2493,27 @@ fieldset {
   .bloco,
   .amostra,
   .ponto,
-  .quadrado {
+  .mapa-bloco,
+  .exemplo-bloco {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
   }
 
   .bits-host {
     text-decoration: underline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .penalidade.animar,
+  .correcao.nova,
+  .desafio-resultado.aparece,
+  .regras[open] {
+    animation: none;
+  }
+
+  .mapa-bloco {
+    transition: none;
   }
 }
 
@@ -1550,7 +2524,12 @@ fieldset {
   .remover,
   .abas,
   .faixa-desafio,
-  .passos-controles {
+  .passos-controles,
+  .botao-regras,
+  .desafio-acoes,
+  .ajuda,
+  .tutorial,
+  .comandos-topo {
     display: none;
   }
 }

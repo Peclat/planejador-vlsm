@@ -171,3 +171,45 @@ test('opções inválidas viram erro', () => {
   assert.match(Comandos.gerar(p, { dhcp: { modo: 'servidor', ip: '' } }).erros[0], /IP do servidor DHCP/);
   assert.match(Comandos.gerar(p, { dhcp: { modo: 'central', ip: '10.0.0.1', local: 'Matriz' } }).erros[0], /local do roteador central/);
 });
+
+test('cada parte dos comandos tem uma explicação, e as partes refazem o bloco', () => {
+  const EXEMPLO = require('../js/exemplo.js');
+  const modos = [
+    EXEMPLO.comandos,
+    Object.assign({}, EXEMPLO.comandos, { reservados: 3, dhcp: { modo: 'central', ip: '192.168.10.249', local: 'Matriz' } }),
+    Object.assign({}, EXEMPLO.comandos, { dhcp: { modo: 'servidor', ip: '192.168.10.226' } })
+  ];
+  for (const opcoes of modos) {
+    const c = Comandos.gerar(VLSM.calcular(EXEMPLO), opcoes);
+    assert.deepEqual(c.erros, []);
+    const blocos = [];
+    for (const g of c.grupos) blocos.push(g.switch, g.roteador);
+    if (c.servidor) blocos.push(c.servidor.texto);
+    for (const texto of blocos.filter(Boolean)) {
+      const partes = Comandos.explicarBloco(texto);
+      assert.equal(partes.map((p) => p.linhas.join('\n')).join('\n!\n'), texto);
+      for (const p of partes) {
+        assert.notEqual(p.tipo, 'outro', 'parte sem explicação: ' + p.linhas[0]);
+        assert.doesNotMatch(p.texto, /[\u2013\u2014]/);
+      }
+      assert.equal(partes[0].tipo, 'entrada');
+      assert.equal(partes[partes.length - 1].tipo, 'saida');
+    }
+  }
+});
+
+test('explicação dos comandos usa os números do plano', () => {
+  const c = Comandos.gerar(plano(DOIS_SETORES), { dns: '8.8.8.8', reservados: 2 });
+  const sw = Comandos.explicarBloco(c.grupos[0].switch);
+  assert.deepEqual(sw.map((p) => p.tipo), ['entrada', 'vlans', 'trunk', 'saida']);
+  assert.match(sw[1].texto, /^Cria as VLANs 10 e 20 /);
+  assert.match(sw[2].texto, /GigabitEthernet0\/1, a porta que vai para o roteador.*só as VLANs 10 e 20\.$/);
+
+  const rt = Comandos.explicarBloco(c.grupos[0].roteador);
+  assert.deepEqual(rt.map((p) => p.tipo), ['entrada', 'fisica', 'subinterface', 'subinterface', 'exclusoes', 'pool', 'pool', 'saida']);
+  assert.match(rt[2].texto, /^Cria a subinterface GigabitEthernet0\/0\.10, a do setor VENDAS\. .*VLAN 10 e responde no IP 192\.168\.10\.1,/);
+  assert.equal(rt[3].texto, 'A mesma coisa para TI: VLAN 20, gateway 192.168.10.65.');
+  assert.match(rt[4].texto, /o gateway de cada rede e os IPs fixos do começo de cada uma/);
+  assert.match(rt[5].texto, /^Cria o pool VENDAS: os IPs de 192\.168\.10\.0\/26 .* o gateway 192\.168\.10\.1 e o DNS 8\.8\.8\.8\.$/);
+  assert.equal(rt[6].texto, 'A mesma coisa para TI: rede 192.168.10.64/28, gateway 192.168.10.65.');
+});

@@ -99,3 +99,70 @@ test('a tabela de consulta escrita no index.html bate com a conta', () => {
   ]);
   assert.deepEqual(linhas, esperado);
 });
+
+test('tutorial: seis passos, na ordem pedida', () => {
+  const passos = Explicacao.tutorial();
+  assert.deepEqual(passos.map((p) => p.id), ['conceitos', 'prefixo', 'conta', 'tabela', 'escolher', 'somar']);
+  for (const p of passos) {
+    assert.ok(p.titulo, 'passo sem título: ' + p.id);
+    assert.doesNotMatch(JSON.stringify(p), /[\u2013\u2014]/, 'travessão no passo ' + p.id);
+  }
+});
+
+test('tutorial 1 e 2: rede, gateway, hosts, broadcast e prefixo', () => {
+  const [conceitos, prefixo] = Explicacao.tutorial();
+  assert.deepEqual(conceitos.termos.map((t) => [t.nome, t.valor]), [
+    ['Rede', '192.168.10.0'],
+    ['Gateway', '192.168.10.1'],
+    ['Hosts', '192.168.10.2 a 192.168.10.254'],
+    ['Broadcast', '192.168.10.255']
+  ]);
+  assert.equal(prefixo.conta, '/24 deixa 32 − 24 = 8 bits para hosts.');
+  assert.deepEqual(prefixo.binario, [
+    { rotulo: 'Endereço', bits: '11000000.10101000.00001010.00000000', decimal: '192.168.10.0' },
+    { rotulo: 'Máscara', bits: '11111111.11111111.11111111.00000000', decimal: '255.255.255.0' }
+  ]);
+});
+
+test('tutorial 3 e 4: a conta e a tabela de /24 a /30', () => {
+  const passos = Explicacao.tutorial();
+  const conta = passos[2];
+  const tabela = passos[3];
+  assert.deepEqual(conta.formulas, ['endereços = 2^(32 − prefixo)', 'hosts úteis = endereços − 2']);
+  assert.equal(conta.exemplos[0].texto, '/24: 2⁸ = 256 endereços, e 256 − 2 = 254 hosts úteis.');
+  assert.deepEqual(tabela.linhas.map((l) => [l.prefixo, l.mascara, l.enderecos, l.uteis]), [
+    [24, '255.255.255.0', 256, 254],
+    [25, '255.255.255.128', 128, 126],
+    [26, '255.255.255.192', 64, 62],
+    [27, '255.255.255.224', 32, 30],
+    [28, '255.255.255.240', 16, 14],
+    [29, '255.255.255.248', 8, 6],
+    [30, '255.255.255.252', 4, 2]
+  ]);
+  // A frase do fim da tabela usa uma linha dela: 256 − 64 = 192 no /26.
+  const l26 = tabela.linhas.find((l) => l.prefixo === 26);
+  assert.ok(tabela.fecho.includes('256 − ' + l26.enderecos + ' = ' + l26.mascara.split('.')[3]));
+});
+
+test('tutorial 5: 7 hosts não cabem em /29, vão para /28', () => {
+  const escolher = Explicacao.tutorial()[4];
+  assert.equal(escolher.caso, '7 hosts não cabem em /29, que tem 6 úteis. Então use /28, com 14 úteis.');
+  assert.deepEqual(escolher.setores.map((s) => [s.nome, s.hosts, s.prefixo]), [['Vendas', 50, 26], ['TI', 20, 27], ['RH', 10, 28]]);
+});
+
+test('tutorial 6: a soma do exemplo, conta por conta', () => {
+  const somar = Explicacao.tutorial()[5];
+  assert.equal(somar.base, '192.168.10.0/24');
+  assert.deepEqual(somar.linhas.map((l) => [l.seta, l.soma]), [
+    ['50 hosts → /26 (64 endereços) → 192.168.10.0/26', '0 + 64 = 64'],
+    ['20 hosts → /27 (32 endereços) → 192.168.10.64/27', '64 + 32 = 96'],
+    ['10 hosts → /28 (16 endereços) → 192.168.10.96/28', '96 + 16 = 112']
+  ]);
+  assert.equal(somar.proximo, '192.168.10.112');
+
+  // O botão "Preencher com exemplo" põe no planejador o mesmo exemplo, e a conta dele bate.
+  const plano = VLSM.calcular(Explicacao.exemploDoTutorial());
+  assert.deepEqual(plano.erros, []);
+  assert.deepEqual(plano.subredes.map((s) => s.rede + '/' + s.prefixo), somar.linhas.map((l) => l.rede));
+  assert.equal(plano.livres[0].rede, somar.proximo);
+});

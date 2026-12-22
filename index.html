@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Planejador de VLSM: calculadora de sub-redes com comandos Cisco</title>
-  <meta name="description" content="Calculadora de VLSM em português. Divide a rede entre os setores, explica a conta passo a passo, gera os comandos Cisco para o Packet Tracer e tem um desafio de sub-redes novo todo dia.">
+  <title>Desafio de VLSM do dia e planejador de sub-redes</title>
+  <meta name="description" content="Um desafio de VLSM novo todo dia: divida a rede entre os setores no menor tempo. Tem também um planejador em português que faz a conta passo a passo e gera os comandos Cisco para o Packet Tracer.">
   <meta name="color-scheme" content="light dark">
   <link rel="canonical" href="https://peclat.github.io/planejador-vlsm/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Planejador de VLSM">
-  <meta property="og:title" content="Planejador de VLSM e desafio do dia">
-  <meta property="og:description" content="Divida a rede entre os setores, veja a conta passo a passo e saia com VLANs, dot1Q e DHCP prontos para o Packet Tracer. Todo dia tem um desafio novo de sub-redes.">
+  <meta property="og:title" content="Desafio de VLSM do dia">
+  <meta property="og:description" content="Todo dia uma rede nova para dividir entre os setores. Quanto tempo você leva? Tem também um planejador que gera VLANs, dot1Q e DHCP prontos para o Packet Tracer.">
   <meta property="og:url" content="https://peclat.github.io/planejador-vlsm/">
   <meta property="og:image" content="https://peclat.github.io/planejador-vlsm/imagens/compartilhar.png">
   <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
     "@type": "WebApplication",
     "name": "Planejador de VLSM",
     "url": "https://peclat.github.io/planejador-vlsm/",
-    "description": "Calculadora de VLSM em português com a conta passo a passo, comandos Cisco para o Packet Tracer e um desafio de sub-redes por dia.",
+    "description": "Desafio de VLSM novo todo dia e um planejador de sub-redes em português, com a conta passo a passo e comandos Cisco para o Packet Tracer.",
     "applicationCategory": "EducationalApplication",
     "operatingSystem": "Qualquer navegador",
     "inLanguage": "pt-BR",
@@ -40,13 +40,13 @@
     <div class="largura topo-conteudo">
       <div>
         <h1>Planejador de VLSM</h1>
-        <p class="subtitulo">Divide uma rede IPv4 entre os setores, mostra a conta passo a passo e monta a configuração do switch e do roteador.</p>
+        <p class="subtitulo">Um desafio de sub-redes por dia e um planejador que faz a conta e monta os comandos Cisco.</p>
       </div>
       <a class="link-codigo" href="https://github.com/Peclat/planejador-vlsm">Código no GitHub</a>
     </div>
     <nav class="largura abas" aria-label="Seções">
-      <a class="aba" id="aba-planejador" href="#" aria-current="page">Planejador</a>
-      <a class="aba" id="aba-desafio" href="#desafio">Desafio do dia</a>
+      <a class="aba" id="aba-desafio" href="#desafio" aria-current="page">Desafio do dia</a>
+      <a class="aba" id="aba-planejador" href="#planejador">Planejador</a>
     </nav>
   </header>
 
@@ -55,14 +55,127 @@
       <p class="caixa caixa-erro">Esta página precisa de JavaScript para fazer as contas.</p>
     </noscript>
 
-    <div id="vista-planejador" class="vista">
+    <div id="vista-desafio" class="vista">
+      <section class="painel desafio" aria-labelledby="titulo-desafio">
+        <div class="desafio-topo">
+          <div class="desafio-cabeca">
+            <p id="desafio-rotulo" class="desafio-rotulo"></p>
+            <h2 id="titulo-desafio">Desafio do dia</h2>
+          </div>
+          <div class="desafio-lado">
+            <div class="relogio">
+              <p id="cronometro" class="cronometro" role="timer" aria-label="Tempo">0:00</p>
+              <span id="penalidade" class="penalidade" aria-hidden="true" hidden>+10 s</span>
+            </div>
+            <button type="button" id="abrir-regras" class="botao-regras" aria-haspopup="dialog" aria-controls="regras" title="Como jogar">
+              <span aria-hidden="true">?</span><span class="sr-only">Como jogar</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="desafio-inicio" class="desafio-inicio">
+          <p id="inicio-numero" class="inicio-numero"></p>
+          <p id="inicio-data" class="inicio-data"></p>
+          <p id="inicio-chamada" class="inicio-chamada"></p>
+          <button type="button" id="desafio-jogar" class="botao botao-grande botao-jogar">Jogar</button>
+          <p id="inicio-dica" class="dica">O relógio começa quando você clicar em Jogar.</p>
+          <button type="button" id="inicio-regras" class="botao-texto inicio-regras">Primeira vez? Veja como jogar</button>
+        </div>
+
+        <div id="desafio-resultado" class="desafio-resultado" tabindex="-1" hidden></div>
+
+        <form id="desafio-form" class="desafio-form" novalidate hidden>
+          <p class="desafio-regras">Dê a cada setor o menor bloco em que cabem os hosts mais 2 (rede e broadcast), sem sobrepor outro. O começo da rede já está escrito: complete com o resto e o prefixo, como <code>192.168.1.64/27</code>.</p>
+          <ul id="desafio-tamanhos" class="tamanhos" aria-label="Endereços de cada prefixo"></ul>
+
+          <div class="mapa">
+            <div id="mapa-barra" class="mapa-barra" aria-hidden="true"></div>
+            <div class="mapa-limites" aria-hidden="true"><span id="mapa-primeiro"></span><span id="mapa-ultimo"></span></div>
+            <p id="mapa-resumo" class="mapa-resumo"></p>
+          </div>
+
+          <div class="tabela-rolagem">
+            <table class="tabela desafio-tabela">
+              <caption class="sr-only">Setores do desafio e as suas respostas</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setor</th>
+                  <th scope="col" class="num">Hosts</th>
+                  <th scope="col">Rede/prefixo</th>
+                </tr>
+              </thead>
+              <tbody id="desafio-linhas"></tbody>
+            </table>
+          </div>
+          <div id="desafio-aviso" aria-live="polite"></div>
+          <div id="desafio-acoes" class="desafio-acoes">
+            <button type="submit" id="desafio-conferir" class="botao">Conferir</button>
+            <span id="desafio-placar" class="dica"></span>
+            <button type="button" id="desistir" class="botao-texto">Desistir e ver a solução</button>
+          </div>
+          <div id="confirmar-desistir" class="confirmar" role="group" aria-labelledby="confirmar-texto" hidden>
+            <p id="confirmar-texto">Desistir mostra a solução e encerra este desafio sem concluir.</p>
+            <div class="acoes">
+              <button type="button" id="desistir-sim" class="botao">Desistir</button>
+              <button type="button" id="desistir-nao" class="botao botao-discreto">Continuar jogando</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <section class="painel" aria-labelledby="titulo-historico">
+        <div class="painel-topo">
+          <h2 id="titulo-historico">Seu histórico</h2>
+        </div>
+        <dl id="numeros" class="numeros"></dl>
+        <p class="dica">Conta só o desafio feito no próprio dia e fica salvo neste navegador. A sequência conta os dias concluídos.</p>
+
+        <h3 class="treino-titulo">Treinar mais</h3>
+        <p class="dica">Exercícios novos a qualquer hora, sem contar no histórico.</p>
+        <div class="acoes treino-botoes">
+          <button type="button" class="botao botao-discreto" data-nivel="facil">Fácil</button>
+          <button type="button" class="botao botao-discreto" data-nivel="medio">Médio</button>
+          <button type="button" class="botao botao-discreto" data-nivel="dificil">Difícil</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="vista-planejador" class="vista" hidden>
       <aside id="faixa-desafio" class="faixa-desafio" aria-label="Desafio do dia" hidden></aside>
+
+      <section class="painel tutorial" id="tutorial" aria-labelledby="titulo-tutorial">
+        <div class="tutorial-topo">
+          <div>
+            <h2 id="titulo-tutorial">Tutorial para iniciantes</h2>
+            <p class="dica">Seis passos curtos, do que é uma rede até a conta do VLSM, com um exemplo resolvido.</p>
+          </div>
+          <button type="button" id="tutorial-alternar" class="botao" aria-expanded="false" aria-controls="tutorial-corpo">Abrir o tutorial</button>
+        </div>
+        <div id="tutorial-corpo" class="tutorial-corpo" hidden>
+          <div class="tutorial-navegacao">
+            <span id="tutorial-contador" class="passos-contador"></span>
+            <ol id="tutorial-trilha" class="tutorial-trilha" aria-label="Passos do tutorial"></ol>
+          </div>
+          <div id="tutorial-passo" class="tutorial-passo"></div>
+          <div class="tutorial-controles">
+            <button type="button" id="tutorial-anterior" class="botao botao-discreto">Anterior</button>
+            <button type="button" id="tutorial-proximo" class="botao">Próximo</button>
+            <button type="button" id="tutorial-preencher" class="botao botao-discreto">Preencher com exemplo</button>
+          </div>
+          <p id="tutorial-aviso" class="tutorial-aviso" role="status"></p>
+          <div id="tutorial-aviso-acoes" class="acoes tutorial-aviso-acoes" hidden>
+            <button type="button" id="tutorial-ver" class="botao botao-discreto">Ver a conta passo a passo</button>
+            <button type="button" id="tutorial-desfazer" class="botao botao-discreto">Desfazer</button>
+          </div>
+          <p id="tutorial-anuncio" class="sr-only" aria-live="polite"></p>
+        </div>
+      </section>
 
       <section class="painel" aria-labelledby="titulo-entrada">
         <div class="painel-topo">
           <h2 id="titulo-entrada">Rede e setores</h2>
           <div class="acoes">
-            <button type="button" id="carregar-exemplo" class="botao botao-discreto">Carregar exemplo</button>
+            <button type="button" id="carregar-exemplo" class="botao botao-discreto">Exemplo do laboratório</button>
             <button type="button" id="limpar" class="botao botao-discreto">Limpar</button>
           </div>
         </div>
@@ -74,18 +187,21 @@
         </p>
 
         <div class="campo campo-rede">
-          <label for="rede-base">Rede base</label>
+          <div class="rotulo-linha">
+            <label for="rede-base">Rede base</label>
+            <button type="button" class="ajuda" data-ajuda="rede-base" aria-label="Ajuda: Rede base"><span aria-hidden="true">?</span></button>
+          </div>
           <input id="rede-base" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.10.0/24">
           <p class="dica">Vale também a máscara por extenso: 192.168.10.0 255.255.255.0.</p>
         </div>
 
         <div class="setores" role="group" aria-label="Setores">
-          <div class="linha-setor cabecalho" aria-hidden="true">
-            <span>Setor</span>
-            <span>Local</span>
-            <span>VLAN</span>
-            <span>Hosts</span>
-            <span class="centro">DHCP</span>
+          <div class="linha-setor cabecalho">
+            <span class="com-ajuda"><span aria-hidden="true">Setor</span><button type="button" class="ajuda" data-ajuda="setor" aria-label="Ajuda: campo Setor"><span aria-hidden="true">?</span></button></span>
+            <span class="com-ajuda"><span aria-hidden="true">Local</span><button type="button" class="ajuda" data-ajuda="local" aria-label="Ajuda: campo Local"><span aria-hidden="true">?</span></button></span>
+            <span class="com-ajuda"><span aria-hidden="true">VLAN</span><button type="button" class="ajuda" data-ajuda="vlan" aria-label="Ajuda: campo VLAN"><span aria-hidden="true">?</span></button></span>
+            <span class="com-ajuda"><span aria-hidden="true">Hosts</span><button type="button" class="ajuda" data-ajuda="hosts" aria-label="Ajuda: campo Hosts"><span aria-hidden="true">?</span></button></span>
+            <span class="com-ajuda centro"><span aria-hidden="true">DHCP</span><button type="button" class="ajuda" data-ajuda="dhcp" aria-label="Ajuda: campo DHCP"><span aria-hidden="true">?</span></button></span>
             <span></span>
           </div>
           <div id="lista-setores"></div>
@@ -97,14 +213,17 @@
           <legend class="sr-only">Opções do cálculo</legend>
           <div class="opcoes-linha">
             <div class="grupo-radio">
-              <span class="rotulo" id="rotulo-gateway">Gateway</span>
+              <span class="rotulo com-ajuda"><span id="rotulo-gateway">Gateway</span><button type="button" class="ajuda" data-ajuda="gateway" aria-label="Ajuda: Gateway"><span aria-hidden="true">?</span></button></span>
               <label><input type="radio" name="gateway" value="primeiro" checked> primeiro IP útil</label>
               <label><input type="radio" name="gateway" value="ultimo"> último IP útil</label>
             </div>
-            <label class="marcar">
-              <input type="checkbox" id="somar-gateway">
-              Somar o gateway aos hosts
-            </label>
+            <span class="com-ajuda">
+              <label class="marcar">
+                <input type="checkbox" id="somar-gateway">
+                Somar o gateway aos hosts
+              </label>
+              <button type="button" class="ajuda" data-ajuda="somar-gateway" aria-label="Ajuda: Somar o gateway aos hosts"><span aria-hidden="true">?</span></button>
+            </span>
           </div>
           <p class="dica">Marque se o número de hosts não inclui o roteador. Setor com 2 hosts e sem VLAN conta como link ponto a ponto e fica de fora.</p>
           <p class="dica">Local e VLAN são opcionais. O local separa os comandos por roteador.</p>
@@ -150,14 +269,14 @@
               <caption class="sr-only">Sub-redes em ordem de endereço</caption>
               <thead>
                 <tr>
-                  <th scope="col">Setor</th>
-                  <th scope="col" class="num">Hosts</th>
-                  <th scope="col">Rede</th>
-                  <th scope="col">Máscara</th>
-                  <th scope="col">Gateway</th>
-                  <th scope="col">Faixa utilizável</th>
-                  <th scope="col">Broadcast</th>
-                  <th scope="col" class="num">Sobra</th>
+                  <th scope="col" aria-label="Setor"><span class="com-ajuda">Setor<button type="button" class="ajuda" data-ajuda="col-setor" aria-label="Ajuda: coluna Setor"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" class="num" aria-label="Hosts"><span class="com-ajuda">Hosts<button type="button" class="ajuda" data-ajuda="col-hosts" aria-label="Ajuda: coluna Hosts"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" aria-label="Rede"><span class="com-ajuda">Rede<button type="button" class="ajuda" data-ajuda="col-rede" aria-label="Ajuda: coluna Rede"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" aria-label="Máscara"><span class="com-ajuda">Máscara<button type="button" class="ajuda" data-ajuda="col-mascara" aria-label="Ajuda: coluna Máscara"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" aria-label="Gateway"><span class="com-ajuda">Gateway<button type="button" class="ajuda" data-ajuda="col-gateway" aria-label="Ajuda: coluna Gateway"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" aria-label="Faixa utilizável"><span class="com-ajuda">Faixa utilizável<button type="button" class="ajuda" data-ajuda="col-faixa" aria-label="Ajuda: coluna Faixa utilizável"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" aria-label="Broadcast"><span class="com-ajuda">Broadcast<button type="button" class="ajuda" data-ajuda="col-broadcast" aria-label="Ajuda: coluna Broadcast"><span aria-hidden="true">?</span></button></span></th>
+                  <th scope="col" class="num" aria-label="Sobra"><span class="com-ajuda">Sobra<button type="button" class="ajuda" data-ajuda="col-sobra" aria-label="Ajuda: coluna Sobra"><span aria-hidden="true">?</span></button></span></th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -173,27 +292,39 @@
 
         <div class="opcoes-comandos">
           <div class="campo">
-            <label for="interface-roteador">Interface do roteador ligada ao switch</label>
+            <div class="rotulo-linha">
+              <label for="interface-roteador">Interface do roteador ligada ao switch</label>
+              <button type="button" class="ajuda" data-ajuda="interface-roteador" aria-label="Ajuda: Interface do roteador"><span aria-hidden="true">?</span></button>
+            </div>
             <input id="interface-roteador" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/0">
           </div>
           <div class="campo">
-            <label for="porta-switch">Porta do switch ligada ao roteador</label>
+            <div class="rotulo-linha">
+              <label for="porta-switch">Porta do switch ligada ao roteador</label>
+              <button type="button" class="ajuda" data-ajuda="porta-switch" aria-label="Ajuda: Porta do switch"><span aria-hidden="true">?</span></button>
+            </div>
             <input id="porta-switch" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="GigabitEthernet0/1">
           </div>
           <div class="campo">
-            <label for="dns">DNS entregue pelo DHCP</label>
+            <div class="rotulo-linha">
+              <label for="dns">DNS entregue pelo DHCP</label>
+              <button type="button" class="ajuda" data-ajuda="dns" aria-label="Ajuda: DNS"><span aria-hidden="true">?</span></button>
+            </div>
             <input id="dns" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="8.8.8.8">
             <p class="dica">Em branco, o pool sai sem dns-server.</p>
           </div>
           <div class="campo">
-            <label for="reservados">IPs fixos no começo de cada rede</label>
+            <div class="rotulo-linha">
+              <label for="reservados">IPs fixos no começo de cada rede</label>
+              <button type="button" class="ajuda" data-ajuda="reservados" aria-label="Ajuda: IPs fixos no começo de cada rede"><span aria-hidden="true">?</span></button>
+            </div>
             <input id="reservados" class="mono" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
             <p class="dica">Ficam fora do DHCP, para servidores e impressoras. O gateway fica fora sempre.</p>
           </div>
         </div>
 
         <fieldset class="dhcp">
-          <legend>Quem entrega o DHCP</legend>
+          <legend><span class="com-ajuda">Quem entrega o DHCP<button type="button" class="ajuda" data-ajuda="modo-dhcp" aria-label="Ajuda: Quem entrega o DHCP"><span aria-hidden="true">?</span></button></span></legend>
           <div class="dhcp-opcoes">
             <label><input type="radio" name="modo-dhcp" value="local" checked> O roteador de cada local</label>
             <label id="opcao-central"><input type="radio" name="modo-dhcp" value="central"> O roteador de um local, para todos</label>
@@ -201,11 +332,17 @@
           </div>
           <div class="dhcp-campos">
             <div class="campo" id="campo-dhcp-local" hidden>
-              <label for="dhcp-local">Local do roteador central</label>
+              <div class="rotulo-linha">
+                <label for="dhcp-local">Local do roteador central</label>
+                <button type="button" class="ajuda" data-ajuda="dhcp-local" aria-label="Ajuda: Local do roteador central"><span aria-hidden="true">?</span></button>
+              </div>
               <select id="dhcp-local"></select>
             </div>
             <div class="campo" id="campo-dhcp-ip" hidden>
-              <label for="dhcp-ip" id="rotulo-dhcp-ip">IP do servidor DHCP</label>
+              <div class="rotulo-linha">
+                <label for="dhcp-ip" id="rotulo-dhcp-ip">IP do servidor DHCP</label>
+                <button type="button" class="ajuda" data-ajuda="dhcp-ip" aria-label="Ajuda: IP do DHCP"><span aria-hidden="true">?</span></button>
+              </div>
               <input id="dhcp-ip" class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="10.0.0.1">
             </div>
           </div>
@@ -213,7 +350,10 @@
         </fieldset>
 
         <div id="mensagens-comandos" aria-live="polite"></div>
-        <p class="dica dica-colar" id="dica-colar" hidden>Cole cada bloco na CLI do equipamento, no modo usuário ou privilegiado.</p>
+        <div class="comandos-topo" id="dica-colar" hidden>
+          <p class="dica">Cole cada bloco na CLI do equipamento, no modo usuário ou privilegiado.</p>
+          <button type="button" id="explicar-comandos" class="botao botao-discreto" aria-pressed="false" aria-controls="blocos-comandos">Explicar cada parte</button>
+        </div>
         <div id="blocos-comandos"></div>
 
         <details class="glossario">
@@ -294,63 +434,6 @@
       </section>
     </div>
 
-    <div id="vista-desafio" class="vista" hidden>
-      <section class="painel desafio" aria-labelledby="titulo-desafio">
-        <div class="painel-topo desafio-topo">
-          <div>
-            <p id="desafio-rotulo" class="desafio-rotulo"></p>
-            <h2 id="titulo-desafio"></h2>
-          </div>
-          <p id="cronometro" class="cronometro" role="timer" aria-label="Tempo">0:00</p>
-        </div>
-
-        <p class="desafio-regras">Use VLSM: cada setor no menor bloco em que ele cabe, sem sobrepor outro e dentro da rede base. Os hosts já incluem o gateway. Responda com a rede e o prefixo, como <code>192.168.1.64/27</code>.</p>
-
-        <div id="desafio-inicio" class="desafio-inicio">
-          <button type="button" id="desafio-comecar" class="botao botao-grande">Começar</button>
-          <p class="dica">O tempo começa a contar quando você clicar.</p>
-        </div>
-
-        <form id="desafio-form" class="desafio-form" novalidate hidden>
-          <div class="tabela-rolagem">
-            <table class="tabela desafio-tabela">
-              <caption class="sr-only">Setores do desafio e as suas respostas</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Setor</th>
-                  <th scope="col" class="num">Hosts</th>
-                  <th scope="col">Rede/prefixo</th>
-                </tr>
-              </thead>
-              <tbody id="desafio-linhas"></tbody>
-            </table>
-          </div>
-          <div id="desafio-aviso" aria-live="polite"></div>
-          <div id="desafio-acoes" class="desafio-acoes">
-            <button type="submit" id="desafio-conferir" class="botao">Conferir</button>
-            <span class="dica">Enter passa para o próximo campo.</span>
-          </div>
-        </form>
-
-        <div id="desafio-resultado" class="desafio-resultado" tabindex="-1" hidden></div>
-      </section>
-
-      <section class="painel" aria-labelledby="titulo-historico">
-        <div class="painel-topo">
-          <h2 id="titulo-historico">Seu histórico</h2>
-        </div>
-        <dl id="numeros" class="numeros"></dl>
-        <p class="dica">Conta só o desafio feito no próprio dia e fica salvo neste navegador.</p>
-
-        <h3 class="treino-titulo">Treinar mais</h3>
-        <p class="dica">Exercícios novos a qualquer hora, sem contar no histórico.</p>
-        <div class="acoes treino-botoes">
-          <button type="button" class="botao botao-discreto" data-nivel="facil">Fácil</button>
-          <button type="button" class="botao botao-discreto" data-nivel="medio">Médio</button>
-          <button type="button" class="botao botao-discreto" data-nivel="dificil">Difícil</button>
-        </div>
-      </section>
-    </div>
   </main>
 
   <footer class="rodape">
@@ -359,12 +442,44 @@
     </div>
   </footer>
 
+  <dialog id="regras" class="regras" aria-labelledby="regras-titulo">
+    <div class="regras-caixa">
+      <div class="regras-topo">
+        <h2 id="regras-titulo">Como jogar</h2>
+        <button type="button" class="regras-fechar" data-fechar aria-label="Fechar">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <p class="regras-intro">Todo dia sai uma rede para dividir entre os setores de uma empresa. Acerte todos os blocos no menor tempo.</p>
+      <ol class="regras-passos">
+        <li><strong>Cada setor ganha o menor bloco em que cabe.</strong> Some 2 aos hosts (rede e broadcast): 50 hosts viram 52 endereços, que cabem num bloco de 64, um /26.</li>
+        <li><strong>Um bloco começa onde o outro termina,</strong> sem sobrepor e sem sair da rede base.</li>
+        <li><strong>Responda com a rede e o prefixo,</strong> como <code>192.168.1.64/27</code>. O começo já vem escrito.</li>
+      </ol>
+      <figure class="regras-exemplo">
+        <figcaption><strong>Exemplo:</strong> <code>192.168.1.0/24</code> para Vendas (50 hosts), TI (20) e RH (10).</figcaption>
+        <div class="exemplo-barra" aria-hidden="true">
+          <span class="exemplo-bloco" style="width: 25%"><span>Vendas /26</span></span>
+          <span class="exemplo-bloco" style="width: 12.5%"><span>TI /27</span></span>
+          <span class="exemplo-bloco" style="width: 6.25%"><span>RH</span></span>
+          <span class="exemplo-livre"><span>livre</span></span>
+        </div>
+        <p class="exemplo-conta"><code>.0/26</code> para Vendas, <code>.64/27</code> para TI (0 + 64) e <code>.96/28</code> para RH (64 + 32).</p>
+      </figure>
+      <p class="regras-rodape">Errou? A linha diz o tipo do erro, sem dar a resposta, e cada conferência com erro soma 10 segundos. Desafio novo todo dia à meia-noite (Brasília).</p>
+      <button type="button" class="botao botao-grande" data-fechar>Entendi</button>
+    </div>
+  </dialog>
+
   <script src="js/vlsm.js"></script>
   <script src="js/comandos.js"></script>
   <script src="js/exemplo.js"></script>
   <script src="js/explicacao.js"></script>
+  <script src="js/ajuda.js"></script>
   <script src="js/desafio.js"></script>
   <script src="js/tela-desafio.js"></script>
+  <script src="js/tela-tutorial.js"></script>
+  <script src="js/balao.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

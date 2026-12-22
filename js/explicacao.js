@@ -163,12 +163,165 @@
     return linhas;
   }
 
+  // ---------- tutorial para iniciantes ----------
+
+  // O exemplo do tutorial, no formato do formulário do planejador. Os hosts já
+  // contam o gateway, então "Somar o gateway" fica desligado.
+  function exemploDoTutorial() {
+    return {
+      redeBase: '192.168.10.0/24',
+      setores: [
+        { nome: 'Vendas', local: '', vlan: 10, hosts: 50, dhcp: true },
+        { nome: 'TI', local: '', vlan: 20, hosts: 20, dhcp: true },
+        { nome: 'RH', local: '', vlan: 30, hosts: 10, dhcp: true }
+      ],
+      opcoes: { gateway: 'primeiro', somarGateway: false }
+    };
+  }
+
+  function hostsUteis(prefixo) {
+    return VLSM.tamanhoDoBloco(prefixo) - 2;
+  }
+
+  /*
+   * Os seis passos do tutorial, com as contas feitas pelo vlsm.js sobre o
+   * exemplo. Cada passo tem um id, que a página usa para escolher o desenho.
+   */
+  function tutorial() {
+    const exemplo = exemploDoTutorial();
+    const plano = VLSM.calcular(exemplo);
+    const base = plano.base;
+    const ip = VLSM.numeroParaIp;
+    const bitsBase = 32 - base.prefixo;
+    const ultimoUtil = base.n.fim - 1;
+    const nomeDaBase = base.rede + '/' + base.prefixo;
+
+    const conceitos = {
+      id: 'conceitos',
+      titulo: 'Rede, host, gateway e broadcast',
+      texto: 'Uma rede IPv4 é um bloco de endereços seguidos. O ' + nomeDaBase + ' vai de ' + base.rede + ' a ' +
+        ip(base.n.fim) + ', e cada endereço tem um papel:',
+      termos: [
+        { id: 'rede', nome: 'Rede', valor: base.rede,
+          texto: 'O primeiro endereço. Dá nome ao bloco e não vai em nenhum equipamento.' },
+        { id: 'gateway', nome: 'Gateway', valor: ip(base.n.rede + 1),
+          texto: 'O IP do roteador dentro da rede. Os PCs mandam para ele tudo o que vai para outra rede. Costuma ser o primeiro IP útil.' },
+        { id: 'hosts', nome: 'Hosts', valor: ip(base.n.rede + 2) + ' a ' + ip(ultimoUtil),
+          texto: 'Os equipamentos: PCs, impressoras, celulares, servidores, cada um com um IP só dele. O roteador também ocupa um IP, o do gateway, por isso ele entra na conta de hosts do setor.' },
+        { id: 'broadcast', nome: 'Broadcast', valor: ip(base.n.fim),
+          texto: 'O último endereço. O que é enviado para ele chega a todos da rede, então também não vai em equipamento.' }
+      ],
+      fecho: 'Por isso toda rede tem 2 endereços que não vão em equipamento: o da rede e o do broadcast. Os outros são os IPs úteis, de ' +
+        ip(base.n.rede + 1) + ' a ' + ip(ultimoUtil) + '.'
+    };
+
+    const prefixo = {
+      id: 'prefixo',
+      titulo: 'O que o prefixo quer dizer',
+      texto: 'Um endereço IPv4 tem 32 bits, em 4 grupos de 8. O número depois da barra diz quantos desses bits são da rede. Os que sobram ficam para os hosts.',
+      conta: '/' + base.prefixo + ' deixa 32 − ' + base.prefixo + ' = ' + bitsBase + ' bits para hosts.',
+      prefixo: base.prefixo,
+      binario: [
+        { rotulo: 'Endereço', bits: binario(base.n.rede), decimal: base.rede },
+        { rotulo: 'Máscara', bits: binario(VLSM.mascaraDoPrefixo(base.prefixo)), decimal: base.mascara }
+      ],
+      fecho: 'A máscara é o prefixo escrito de outro jeito: ' + base.prefixo + ' bits 1 seguidos de ' + bitsBase + ' bits 0 dão ' +
+        base.mascara + '. Quanto maior o prefixo, menos bits sobram para hosts: um /26 deixa 32 − 26 = 6.'
+    };
+
+    const conta = {
+      id: 'conta',
+      titulo: 'Como calcular o tamanho de uma rede',
+      formulas: ['endereços = 2^(32 − prefixo)', 'hosts úteis = endereços − 2'],
+      exemplos: [24, 26, 30].map(function (p) {
+        const bits = 32 - p;
+        const enderecos = VLSM.tamanhoDoBloco(p);
+        return {
+          prefixo: p,
+          texto: '/' + p + ': 2' + sobrescrito(bits) + ' = ' + milhar(enderecos) + ' endereços, e ' + milhar(enderecos) + ' − 2 = ' +
+            milhar(enderecos - 2) + ' hosts úteis.'
+        };
+      }),
+      fecho: 'O − 2 tira a rede e o broadcast, que não vão em equipamento.'
+    };
+
+    const tabela = {
+      id: 'tabela',
+      titulo: 'Tabela de /24 a /30',
+      texto: 'Com essa conta dá para montar a tabela. Cada prefixo a mais corta o bloco pela metade.',
+      linhas: tabelaDePrefixos(24, 30).map(function (l) {
+        return { prefixo: l.prefixo, mascara: l.mascara, enderecos: l.enderecos, uteis: l.uteis };
+      }),
+      fecho: 'No último número da máscara, repare: é 256 menos o tamanho do bloco. Para o /26, 256 − 64 = 192.'
+    };
+
+    // "7 hosts não cabem em /29 (6 úteis), então use /28 (14 úteis)".
+    function escolha(nome, hosts) {
+      const certo = VLSM.prefixoParaHosts(hosts);
+      return {
+        nome: nome,
+        hosts: hosts,
+        menor: { prefixo: certo + 1, uteis: hostsUteis(certo + 1) },
+        certo: { prefixo: certo, uteis: hostsUteis(certo) }
+      };
+    }
+    const caso = escolha('', 7);
+    const escolher = {
+      id: 'escolher',
+      titulo: 'Como escolher o bloco',
+      texto: 'Para cada setor, procure na tabela o menor bloco com hosts úteis suficientes.',
+      caso: caso.hosts + ' hosts não cabem em /' + caso.menor.prefixo + ', que tem ' + caso.menor.uteis + ' úteis. Então use /' +
+        caso.certo.prefixo + ', com ' + caso.certo.uteis + ' úteis.',
+      setores: exemplo.setores.map(function (s) {
+        const e = escolha(s.nome, s.hosts);
+        return {
+          nome: s.nome,
+          hosts: s.hosts,
+          prefixo: e.certo.prefixo,
+          texto: s.nome + ', ' + s.hosts + ' hosts: o /' + e.menor.prefixo + ' tem ' + e.menor.uteis + ' úteis e não cabe; o /' +
+            e.certo.prefixo + ' tem ' + e.certo.uteis + ' e cabe.'
+        };
+      }),
+      fecho: 'Aqui os hosts já contam o gateway. Se o número que você recebeu não conta o roteador, some 1 antes; no planejador, é a opção "Somar o gateway aos hosts".'
+    };
+
+    let fim = 0;
+    const linhas = plano.subredes.map(function (s) {
+      const inicio = s.n.rede - base.n.rede;
+      fim = inicio + s.tamanho;
+      return {
+        nome: s.nome,
+        hosts: s.hosts,
+        prefixo: s.prefixo,
+        tamanho: s.tamanho,
+        rede: s.rede + '/' + s.prefixo,
+        inicio: inicio,
+        seta: milhar(s.hosts) + ' hosts → /' + s.prefixo + ' (' + milhar(s.tamanho) + ' endereços) → ' + s.rede + '/' + s.prefixo,
+        soma: milhar(inicio) + ' + ' + milhar(s.tamanho) + ' = ' + milhar(fim)
+      };
+    });
+    const somar = {
+      id: 'somar',
+      titulo: 'Como somar até a próxima rede',
+      texto: 'Comece pelo maior setor, no início da rede base. Cada rede começa onde a anterior terminou: some o tamanho do bloco ao começo dele e você acha a próxima.',
+      base: nomeDaBase,
+      linhas: linhas,
+      proximo: ip(base.n.rede + fim),
+      fecho: 'Do maior para o menor, cada rede começa num múltiplo do próprio tamanho, como precisa ser: ' +
+        listar(linhas.slice(1).map(function (l) { return milhar(l.inicio) + ' é múltiplo de ' + milhar(l.tamanho); }), 4) + '.'
+    };
+
+    return [conceitos, prefixo, conta, tabela, escolher, somar];
+  }
+
   return {
     binario: binario,
     sobrescrito: sobrescrito,
     comparacao: comparacao,
     textoDaComparacao: textoDaComparacao,
     passos: passos,
-    tabelaDePrefixos: tabelaDePrefixos
+    tabelaDePrefixos: tabelaDePrefixos,
+    exemploDoTutorial: exemploDoTutorial,
+    tutorial: tutorial
   };
 });

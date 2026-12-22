@@ -292,8 +292,116 @@
     };
   }
 
+  // ---------- explicação de cada parte ----------
+
+  // "10, 20 e 30"
+  function listar(itens) {
+    if (itens.length < 2) return itens.join('');
+    return itens.slice(0, -1).join(', ') + ' e ' + itens[itens.length - 1];
+  }
+
+  // Valor de uma linha que começa com o comando: valor(linhas, 'encapsulation dot1Q') -> '10'.
+  function valor(linhas, comando) {
+    const linha = linhas.find(function (l) { return l.trim().indexOf(comando + ' ') === 0; });
+    return linha ? linha.trim().slice(comando.length + 1) : '';
+  }
+
+  function comPrefixo(rede, mascara) {
+    const prefixo = VLSM.prefixoDaMascara(VLSM.ipParaNumero(mascara));
+    return prefixo === null ? rede + ' ' + mascara : rede + '/' + prefixo;
+  }
+
+  /*
+   * Divide um bloco gerado por gerar() nas partes separadas por "!" e diz, em
+   * palavras simples, para que serve cada uma. A primeira subinterface e o
+   * primeiro pool são explicados por inteiro; os seguintes, em uma linha.
+   * Devolve [{ tipo, linhas, texto }].
+   */
+  function explicarBloco(texto) {
+    const grupos = [];
+    let atual = [];
+    for (const linha of String(texto).split('\n')) {
+      if (linha === '!') {
+        if (atual.length) grupos.push(atual);
+        atual = [];
+      } else {
+        atual.push(linha);
+      }
+    }
+    if (atual.length) grupos.push(atual);
+
+    const pools = grupos.filter(function (g) { return g[0].indexOf('ip dhcp pool ') === 0; }).length;
+    const vistos = {};
+    return grupos.map(function (linhas) {
+      const primeira = linhas[0].trim();
+      let tipo = 'outro';
+      let frase = 'Comandos do plano.';
+
+      if (primeira === 'enable') {
+        tipo = 'entrada';
+        frase = 'Entra no modo de configuração: enable libera os comandos de administrador, e configure terminal abre a configuração.';
+      } else if (/^vlan \d+$/.test(primeira)) {
+        tipo = 'vlans';
+        const numeros = linhas.filter(function (l) { return /^vlan \d+$/.test(l.trim()); }).map(function (l) { return l.trim().slice(5); });
+        frase = (numeros.length === 1 ? 'Cria a VLAN ' + numeros[0] + ' e dá um nome a ela.' : 'Cria as VLANs ' + listar(numeros) + ' e dá um nome a cada uma.') +
+          ' Cada setor fica na sua VLAN, separado dos outros, mesmo ligado no mesmo switch.';
+      } else if (linhas.some(function (l) { return l.trim() === 'switchport mode trunk'; })) {
+        tipo = 'trunk';
+        const porta = primeira.replace(/^interface /, '');
+        const permitidas = valor(linhas, 'switchport trunk allowed vlan').split(',');
+        frase = 'Transforma a ' + porta + ', a porta que vai para o roteador, em trunk: ela passa a levar todas as VLANs no mesmo cabo, ' +
+          'cada quadro com a etiqueta 802.1Q da sua VLAN. A última linha deixa passar só ' +
+          (permitidas.length === 1 ? 'a VLAN ' + permitidas[0] : 'as VLANs ' + listar(permitidas)) + '.';
+      } else if (/^interface \S+\.\d+$/.test(primeira)) {
+        tipo = 'subinterface';
+        const nome = primeira.replace(/^interface /, '');
+        const setor = valor(linhas, 'description');
+        const vlan = valor(linhas, 'encapsulation dot1Q');
+        const ip = valor(linhas, 'ip address').split(' ')[0];
+        const helper = valor(linhas, 'ip helper-address');
+        if (!vistos.subinterface) {
+          frase = 'Cria a subinterface ' + nome + ', a do setor ' + setor + '. Ela recebe os quadros com a etiqueta da VLAN ' + vlan +
+            ' e responde no IP ' + ip + ', que é o gateway dessa rede. Com uma subinterface por VLAN, um cabo só atende todas as redes: é o router-on-a-stick.' +
+            (helper ? ' O ip helper-address repassa os pedidos de DHCP da VLAN para ' + helper + ', o equipamento que entrega os IPs.' : '');
+        } else {
+          frase = 'A mesma coisa para ' + setor + ': VLAN ' + vlan + ', gateway ' + ip + '.' +
+            (helper ? ' Os pedidos de DHCP vão para ' + helper + '.' : '');
+        }
+        vistos.subinterface = true;
+      } else if (/^interface \S+$/.test(primeira) && linhas.some(function (l) { return l.trim() === 'no shutdown'; })) {
+        tipo = 'fisica';
+        frase = 'Liga a ' + primeira.replace(/^interface /, '') + ', a porta do roteador que vai para o switch. Porta de roteador vem desligada, ' +
+          'e as subinterfaces dependem dela.';
+      } else if (primeira.indexOf('ip dhcp excluded-address ') === 0) {
+        tipo = 'exclusoes';
+        // Mais linhas que pools, ou uma faixa "de até": há IPs fixos além do gateway.
+        const temFaixa = linhas.length > pools || linhas.some(function (l) { return l.trim().split(' ').length > 4; });
+        frase = 'Separa os IPs que o DHCP nunca entrega: o gateway de cada rede' + (temFaixa ? ' e os IPs fixos do começo de cada uma' : '') +
+          '. Sem isso, o DHCP poderia emprestar a um PC o IP do gateway, e os dois brigariam pelo mesmo endereço.';
+      } else if (primeira.indexOf('ip dhcp pool ') === 0) {
+        tipo = 'pool';
+        const nome = primeira.slice('ip dhcp pool '.length);
+        const rede = valor(linhas, 'network').split(' ');
+        const gateway = valor(linhas, 'default-router');
+        const dns = valor(linhas, 'dns-server');
+        if (!vistos.pool) {
+          frase = 'Cria o pool ' + nome + ': os IPs de ' + comPrefixo(rede[0], rede[1]) + ' que o DHCP empresta aos PCs. Junto com o IP, cada PC recebe a máscara, o gateway ' +
+            gateway + (dns ? ' e o DNS ' + dns : '') + '.';
+        } else {
+          frase = 'A mesma coisa para ' + nome + ': rede ' + comPrefixo(rede[0], rede[1]) + ', gateway ' + gateway + '.';
+        }
+        vistos.pool = true;
+      } else if (primeira === 'end') {
+        tipo = 'saida';
+        frase = 'Sai da configuração e grava tudo na memória, para nada se perder quando o equipamento reiniciar.';
+      }
+      return { tipo: tipo, linhas: linhas, texto: frase };
+    });
+  }
+
   return {
     gerar: gerar,
+    explicarBloco: explicarBloco,
     faixasExcluidas: faixasExcluidas,
     pool: pool,
     PADRAO: PADRAO

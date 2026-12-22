@@ -1,9 +1,11 @@
 /*
  * Tela do desafio: o desafio do dia e os treinos.
  *
- * O resultado de cada dia fica só neste navegador (localStorage). O tempo é
- * contado a partir da hora de início, então recarregar a página não zera nem
- * pausa o relógio.
+ * O jogo segue até todas as respostas ficarem certas, e cada conferência
+ * com erro soma Desafio.PENALIDADE segundos ao tempo. O tempo é contado a
+ * partir da hora de início, guardada neste navegador (localStorage) com as
+ * respostas, então recarregar a página não zera nem pausa o relógio. O
+ * resultado de cada dia também fica só neste navegador.
  */
 (function () {
   'use strict';
@@ -14,17 +16,36 @@
 
   const CHAVE_DIAS = 'planejador-vlsm:desafios';
   const CHAVE_ANDAMENTO = 'planejador-vlsm:andamento';
+  const CHAVE_REGRAS = 'planejador-vlsm:regras-vistas';
 
   const el = {
     rotulo: $('#desafio-rotulo'),
     titulo: $('#titulo-desafio'),
     cronometro: $('#cronometro'),
+    penalidade: $('#penalidade'),
+    abrirRegras: $('#abrir-regras'),
+    regras: $('#regras'),
     inicio: $('#desafio-inicio'),
-    comecar: $('#desafio-comecar'),
+    inicioNumero: $('#inicio-numero'),
+    inicioData: $('#inicio-data'),
+    inicioDica: $('#inicio-dica'),
+    inicioChamada: $('#inicio-chamada'),
+    inicioRegras: $('#inicio-regras'),
+    tamanhos: $('#desafio-tamanhos'),
+    jogar: $('#desafio-jogar'),
     form: $('#desafio-form'),
+    mapaBarra: $('#mapa-barra'),
+    mapaPrimeiro: $('#mapa-primeiro'),
+    mapaUltimo: $('#mapa-ultimo'),
+    mapaResumo: $('#mapa-resumo'),
     linhas: $('#desafio-linhas'),
     aviso: $('#desafio-aviso'),
     acoes: $('#desafio-acoes'),
+    placar: $('#desafio-placar'),
+    desistir: $('#desistir'),
+    confirmar: $('#confirmar-desistir'),
+    desistirSim: $('#desistir-sim'),
+    desistirNao: $('#desistir-nao'),
     resultado: $('#desafio-resultado'),
     numeros: $('#numeros'),
     treino: document.querySelectorAll('.treino-botoes [data-nivel]')
@@ -39,10 +60,12 @@
 
   let opcoes = { faixa: null, abrirNoPlanejador: null, copiar: null };
   let exercicio = null;
-  let inicio = null; // hora em que o tempo começou; null quando não está valendo
+  // Jogo em andamento: { inicio, respostas, erros, conferencias, marcas, comecouEm }
+  let partida = null;
   let relogio = null;
   let contagem = null;
-  let avisouVazios = false;
+  let esperaMapa = null;
+  let sumirPenalidade = null;
 
   // ---------- utilidades ----------
 
@@ -72,12 +95,20 @@
     try {
       localStorage.setItem(chave, JSON.stringify(valor));
     } catch (erro) {
-      // Navegador sem armazenamento: o desafio funciona, só não guarda o histórico.
+      // Navegador sem armazenamento: o desafio funciona, só não guarda nada.
     }
   }
 
   function hoje() {
-    return Desafio.dataISO(new Date());
+    return Desafio.hoje();
+  }
+
+  function plural(n, um, varios) {
+    return n + ' ' + (n === 1 ? um : varios);
+  }
+
+  function semMovimento() {
+    return Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function dias() {
@@ -87,11 +118,12 @@
 
   function salvarDia(data, registro) {
     const todos = dias();
+    if (todos[data]) return; // vale a primeira vez que o desafio terminou
     todos[data] = registro;
     gravar(CHAVE_DIAS, { v: 1, dias: todos });
   }
 
-  // Um exercício começado fica guardado até ser conferido, um por exercício.
+  // Um exercício começado fica guardado até terminar, um por exercício.
   function chaveDo(ex) {
     return ex.tipo === 'desafio' ? 'desafio:' + ex.data : 'treino:' + ex.semente + ':' + ex.nivel;
   }
@@ -101,37 +133,71 @@
     return tudo && typeof tudo === 'object' && !Array.isArray(tudo) ? tudo : {};
   }
 
-  function salvarAndamento(chave, dados) {
+  function salvarAndamento() {
+    if (!partida) return;
     const tudo = andamentos();
-    tudo[chave] = dados;
+    tudo[chaveDo(exercicio)] = partida;
     // Só os 5 mais recentes, para não acumular treino abandonado.
     const chaves = Object.keys(tudo).sort(function (a, b) { return tudo[b].inicio - tudo[a].inicio; });
     for (const velha of chaves.slice(5)) delete tudo[velha];
     gravar(CHAVE_ANDAMENTO, tudo);
   }
 
-  function apagarAndamento(chave) {
+  function apagarAndamento() {
     const tudo = andamentos();
-    delete tudo[chave];
+    delete tudo[chaveDo(exercicio)];
     gravar(CHAVE_ANDAMENTO, tudo);
   }
 
-  function dataPorExtenso(data) {
+  function dataPorExtenso(data, comAno) {
     const p = data.split('-').map(Number);
+    const formato = { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' };
+    if (comAno) formato.year = 'numeric';
     try {
-      return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-        .format(new Date(Date.UTC(p[0], p[1] - 1, p[2])));
+      return new Intl.DateTimeFormat('pt-BR', formato).format(new Date(Date.UTC(p[0], p[1] - 1, p[2])));
     } catch (erro) {
       return Desafio.dataBR(data);
     }
   }
 
-  function caixaAviso(texto) {
-    const div = criar('div', 'caixa caixa-aviso');
+  function caixa(tipo, texto) {
+    const div = criar('div', 'caixa caixa-' + tipo);
     const icone = criar('span', 'icone');
-    icone.innerHTML = ICONES.aviso;
+    icone.innerHTML = ICONES[tipo === 'erro' ? 'errado' : 'aviso'];
     div.append(icone, criar('p', '', texto));
     return div;
+  }
+
+  function mensagem(tipo, texto) {
+    el.aviso.textContent = '';
+    if (texto) el.aviso.append(caixa(tipo, texto));
+  }
+
+  // ---------- regras ----------
+
+  function abrirRegras(primeiraVez) {
+    const janela = el.regras;
+    janela.dataset.primeira = primeiraVez ? '1' : '';
+    if (janela.open) return;
+    if (typeof janela.showModal === 'function') janela.showModal();
+    else janela.setAttribute('open', '');
+  }
+
+  function fecharRegras() {
+    if (typeof el.regras.close === 'function') el.regras.close();
+    else {
+      el.regras.removeAttribute('open');
+      aoFecharRegras();
+    }
+  }
+
+  function aoFecharRegras() {
+    const primeiraVez = el.regras.dataset.primeira === '1';
+    el.regras.dataset.primeira = '';
+    gravar(CHAVE_REGRAS, true);
+    // Na primeira visita, o próximo passo é o Jogar; depois, volta para o "?".
+    if (primeiraVez && !el.inicio.hidden) el.jogar.focus();
+    else el.abrirRegras.focus();
   }
 
   // ---------- exercício aberto ----------
@@ -147,25 +213,105 @@
     return Desafio.desafioDoDia(data);
   }
 
-  function desenharCabecalho() {
+  function doDiaDeHoje() {
+    return exercicio.tipo === 'desafio' && exercicio.data === hoje();
+  }
+
+  // Antes do Jogar, nada do exercício aparece: nem a rede, nem os setores.
+  function desenharCabecalho(jogando) {
     const ex = exercicio;
     let rotulo;
-    if (ex.tipo === 'treino') {
-      rotulo = 'Treino · nível ' + Desafio.NIVEIS[ex.nivel].nome;
-    } else if (ex.data === hoje()) {
-      rotulo = 'Desafio do dia' + (ex.numero >= 1 ? ' #' + ex.numero : '') + ' · ' + dataPorExtenso(ex.data);
-    } else {
-      rotulo = 'Desafio #' + ex.numero + ' · ' + Desafio.dataBR(ex.data) + ', de outro dia';
-    }
-    el.rotulo.textContent = rotulo;
-    el.titulo.textContent = 'Divida ' + ex.redeBase + ' entre ' + ex.setores.length + ' setores';
+    if (ex.tipo === 'treino') rotulo = 'Treino · nível ' + Desafio.NIVEIS[ex.nivel].nome;
+    else if (doDiaDeHoje()) rotulo = 'Desafio do dia #' + ex.numero + ' · ' + dataPorExtenso(ex.data, false);
+    else rotulo = 'Desafio #' + ex.numero + ' · ' + Desafio.dataBR(ex.data) + ', de outro dia';
+    el.rotulo.textContent = jogando ? rotulo : '';
+    el.rotulo.hidden = !jogando;
+    if (jogando) el.titulo.textContent = 'Divida ' + ex.redeBase + ' entre ' + ex.setores.length + ' setores';
+    else if (ex.tipo === 'treino') el.titulo.textContent = 'Treino';
+    else el.titulo.textContent = doDiaDeHoje() ? 'Desafio do dia' : 'Desafio de outro dia';
+  }
+
+  // Os octetos que todo bloco da rede base repete: num /24, "172.27.61.".
+  // O campo já vem com eles escritos, e a pessoa só completa o resto.
+  function comecoFixo() {
+    const partes = exercicio.redeBase.split('/');
+    const octetos = Math.floor(Number(partes[1]) / 8);
+    return octetos > 0 ? partes[0].split('.').slice(0, octetos).join('.') + '.' : '';
+  }
+
+  // Quem escreve o endereço inteiro por hábito fica com o começo repetido
+  // ("172.27.61.172.27.61.0/26"): o campo tira a repetição sozinho.
+  function semComecoRepetido(campo) {
+    const fixo = comecoFixo();
+    const valor = campo.value.trimStart();
+    if (!fixo || valor.indexOf(fixo) !== 0) return;
+    const resto = valor.slice(fixo.length);
+    if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d/.test(resto)) campo.value = resto;
+  }
+
+  // Campo só com o começo já escrito conta como resposta em branco.
+  function valorDoCampo(campo) {
+    semComecoRepetido(campo);
+    const fixo = comecoFixo();
+    return fixo && campo.value.trim() === fixo ? '' : campo.value;
   }
 
   function lerRespostas() {
-    return Array.from(el.linhas.querySelectorAll('input')).map(function (campo) { return campo.value; });
+    return Array.from(el.linhas.querySelectorAll('input')).map(valorDoCampo);
   }
 
-  function desenharLinhas(respostas, resultado) {
+  // Referência rápida: quantos endereços tem cada prefixo, da rede base até o /30.
+  function desenharTamanhos() {
+    el.tamanhos.textContent = '';
+    const base = Number(exercicio.redeBase.split('/')[1]);
+    for (let p = base; p <= 30; p++) {
+      const item = criar('li');
+      item.append(criar('span', 'tamanho-prefixo', '/' + p), ' ' + VLSM.milhar(Math.pow(2, 32 - p)));
+      el.tamanhos.append(item);
+    }
+  }
+
+  // marca: { certo, erro, motivo } de uma conferência, { aviso } antes de conferir, ou null.
+  function marcarLinha(i, marca, ordem, solucao) {
+    const tr = el.linhas.children[i];
+    if (!tr) return;
+    const campo = tr.querySelector('input');
+    const correcao = tr.querySelector('.correcao');
+    tr.classList.remove('certo', 'errado', 'pendente');
+    correcao.textContent = '';
+    correcao.classList.remove('nova');
+    campo.removeAttribute('aria-invalid');
+    if (!marca) return;
+
+    const status = criar('span', 'status');
+    if (marca.aviso) {
+      tr.classList.add('pendente');
+      campo.setAttribute('aria-invalid', 'true');
+      status.classList.add('status-aviso');
+      status.innerHTML = ICONES.aviso;
+      status.append(criar('strong', '', marca.titulo || 'Confira o formato'));
+      correcao.append(status, criar('span', 'motivo', marca.aviso));
+    } else {
+      tr.classList.add(marca.certo ? 'certo' : 'errado');
+      if (!marca.certo) campo.setAttribute('aria-invalid', 'true');
+      status.classList.add(marca.certo ? 'status-certo' : 'status-errado');
+      status.innerHTML = ICONES[marca.certo ? 'certo' : 'errado'];
+      status.append(criar('strong', '', marca.certo ? 'Certo' : (Desafio.ERROS[marca.erro] || 'Errado')));
+      correcao.append(status);
+      if (marca.motivo) correcao.append(criar('span', 'motivo', marca.motivo));
+    }
+    if (solucao) {
+      const linha = criar('span', 'esperado');
+      linha.append('Solução pela ordem do maior para o menor: ', criar('code', '', solucao));
+      correcao.append(linha);
+    }
+    if (ordem != null && !semMovimento()) {
+      correcao.style.setProperty('--ordem', String(ordem));
+      correcao.classList.add('nova');
+    }
+  }
+
+  function desenharLinhas(respostas, somenteLeitura) {
     el.linhas.textContent = '';
     exercicio.setores.forEach(function (setor, i) {
       const tr = criar('tr');
@@ -175,42 +321,70 @@
 
       const campo = criar('input', 'mono');
       campo.type = 'text';
-      campo.value = respostas[i] || '';
+      campo.id = 'resposta-' + i;
+      campo.value = respostas[i] || (somenteLeitura ? '' : comecoFixo());
       campo.placeholder = 'rede/prefixo';
       campo.autocomplete = 'off';
       campo.spellcheck = false;
       campo.inputMode = 'url'; // no celular, o teclado já tem ponto e barra
+      campo.readOnly = Boolean(somenteLeitura);
       campo.setAttribute('autocapitalize', 'off');
-      campo.setAttribute('aria-label', 'Rede e prefixo de ' + setor.nome + ', ' + setor.hosts + ' hosts');
-      tdResposta.append(campo);
+      campo.setAttribute('aria-label', 'Rede e prefixo de ' + setor.nome + ', ' + setor.hosts + (setor.hosts === 1 ? ' host' : ' hosts'));
+      campo.setAttribute('aria-describedby', 'correcao-' + i);
 
-      if (resultado) {
-        const item = resultado.itens[i];
-        campo.readOnly = true;
-        tr.className = item.certo ? 'certo' : 'errado';
-        const correcao = criar('div', 'correcao');
-        const status = criar('span', 'status ' + (item.certo ? 'status-certo' : 'status-errado'));
-        status.innerHTML = ICONES[item.certo ? 'certo' : 'errado'];
-        status.append(criar('strong', '', item.certo ? 'Certo' : 'Errado'));
-        correcao.append(status);
-        if (item.motivo) correcao.append(criar('span', 'motivo', item.motivo));
-        if (!item.certo) {
-          const esperado = criar('span', 'esperado');
-          esperado.append('Pela ordem do maior para o menor: ', criar('code', '', item.esperado));
-          correcao.append(esperado);
-        }
-        tdResposta.append(correcao);
-      }
-
+      const correcao = criar('div', 'correcao');
+      correcao.id = 'correcao-' + i;
+      tdResposta.append(campo, correcao);
       tr.append(tdNome, tdHosts, tdResposta);
       el.linhas.append(tr);
     });
   }
 
+  // ---------- barra da rede base ----------
+
+  function desenharMapa(respostas, marcas) {
+    const info = Desafio.blocosDasRespostas(exercicio, respostas);
+    el.mapaBarra.textContent = '';
+    // Os maiores primeiro: se dois blocos se sobrepõem, o menor fica por cima e continua visível.
+    const ordem = info.blocos.slice().sort(function (x, y) { return y.largura - x.largura || x.indice - y.indice; });
+    for (const b of ordem) {
+      const setor = exercicio.setores[b.indice];
+      const marca = marcas && marcas[b.indice];
+      const bloco = criar('div', 'mapa-bloco');
+      bloco.style.left = (b.inicio * 100) + '%';
+      bloco.style.width = (b.largura * 100) + '%';
+      if (b.sobreposto) bloco.classList.add('sobreposto');
+      if (marca && !marca.aviso) bloco.classList.add(marca.certo ? 'certo' : 'errado');
+      bloco.title = setor.nome + ': /' + b.prefixo + (b.sobreposto ? ', sobreposto' : '');
+      bloco.append(criar('span', 'mapa-rotulo', setor.nome + ' /' + b.prefixo));
+      el.mapaBarra.append(bloco);
+    }
+    el.mapaPrimeiro.textContent = info.primeiro;
+    el.mapaUltimo.textContent = info.ultimo;
+    const total = exercicio.setores.length;
+    const partes = [
+      VLSM.milhar(info.ocupados) + ' de ' + VLSM.milhar(info.total) + ' endereços ocupados',
+      info.blocos.length + ' de ' + total + ' setores na barra'
+    ];
+    if (info.blocos.some(function (b) { return b.sobreposto; })) partes.push('há blocos sobrepostos');
+    el.mapaResumo.textContent = partes.join(' · ');
+  }
+
+  function agendarMapa() {
+    clearTimeout(esperaMapa);
+    esperaMapa = setTimeout(function () {
+      if (partida) desenharMapa(partida.respostas, partida.marcas);
+    }, 60);
+  }
+
   // ---------- relógios ----------
 
+  function segundosDaPartida(agora) {
+    return Math.max(0, Math.round((agora - partida.inicio) / 1000)) + partida.erros * Desafio.PENALIDADE;
+  }
+
   function atualizarRelogio() {
-    el.cronometro.textContent = Desafio.formatarTempo(Math.floor((Date.now() - inicio) / 1000));
+    if (partida) el.cronometro.textContent = Desafio.formatarTempo(segundosDaPartida(Date.now()));
   }
 
   function ligarRelogio() {
@@ -225,12 +399,36 @@
     relogio = null;
   }
 
+  function mostrarPenalidade() {
+    const aviso = el.penalidade;
+    aviso.textContent = '+' + Desafio.PENALIDADE + ' s';
+    aviso.hidden = false;
+    aviso.classList.remove('animar');
+    void aviso.offsetWidth; // recomeça a animação
+    aviso.classList.add('animar');
+    clearTimeout(sumirPenalidade);
+    sumirPenalidade = setTimeout(function () { aviso.hidden = true; }, 1600);
+  }
+
   function ligarContagem(alvo) {
     pararContagem();
+    // A meia-noite é fixada agora: com a aba parada em segundo plano, o
+    // relógio pode pular por cima dela, e aí a contagem precisa notar.
+    const virada = Desafio.proximaVirada();
     const atualizar = function () {
-      const agora = new Date();
-      const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
-      alvo.textContent = 'O próximo desafio sai em ' + Desafio.formatarTempo(Math.round((amanha - agora) / 1000)) + '.';
+      const falta = virada - Date.now();
+      if (falta <= 0) {
+        pararContagem();
+        alvo.textContent = 'O desafio novo já saiu. ';
+        const ir = botao('Jogar o desafio novo', 'botao-texto');
+        ir.addEventListener('click', function () {
+          if (location.hash === '#desafio') abrir({ tipo: 'desafio', data: '' });
+          else location.hash = 'desafio';
+        });
+        alvo.append(ir);
+        return;
+      }
+      alvo.textContent = 'Próximo desafio em ' + Desafio.formatarTempo(Math.ceil(falta / 1000)) + '.';
     };
     atualizar();
     contagem = setInterval(atualizar, 1000);
@@ -244,60 +442,166 @@
   // ---------- etapas ----------
 
   function mostrarInicio() {
-    inicio = null;
+    partida = null;
+    pararRelogio();
+    desenharCabecalho(false);
     el.inicio.hidden = false;
     el.form.hidden = true;
     el.resultado.hidden = true;
     el.cronometro.textContent = '0:00';
     el.cronometro.classList.remove('parado');
+
+    const ex = exercicio;
+    if (ex.tipo === 'treino') {
+      el.inicioNumero.textContent = 'Nível ' + Desafio.NIVEIS[ex.nivel].nome;
+      el.inicioData.textContent = 'Exercício novo, fora do histórico.';
+    } else {
+      el.inicioNumero.textContent = '#' + ex.numero;
+      el.inicioData.textContent = doDiaDeHoje()
+        ? dataPorExtenso(ex.data, true)
+        : Desafio.dataBR(ex.data) + ', de outro dia. Não entra no histórico.';
+    }
+    const n = ex.setores.length;
+    el.inicioChamada.textContent = (doDiaDeHoje() ? 'A rede de hoje vai para ' : 'Uma rede para ') +
+      n + ' setores. Quanto tempo você leva para dividir?';
+    el.inicioDica.textContent = 'O relógio começa quando você clicar em Jogar. Cada conferência com erro soma ' +
+      Desafio.PENALIDADE + ' segundos.';
   }
 
-  function comecar(inicioSalvo, respostasSalvas) {
-    inicio = typeof inicioSalvo === 'number' ? inicioSalvo : Date.now();
-    const respostas = Array.isArray(respostasSalvas) ? respostasSalvas : [];
-    salvarAndamento(chaveDo(exercicio), { inicio: inicio, respostas: respostas });
-    avisouVazios = false;
-    el.aviso.textContent = '';
+  function comecar() {
+    partida = {
+      inicio: Date.now(),
+      respostas: exercicio.setores.map(function () { return ''; }),
+      erros: 0,
+      conferencias: [],
+      marcas: [],
+      comecouEm: hoje()
+    };
+    salvarAndamento();
+    mostrarJogo();
+    const primeiro = el.linhas.querySelector('input');
+    if (primeiro) {
+      primeiro.focus();
+      cursorNoFim(primeiro);
+    }
+  }
+
+  function cursorNoFim(campo) {
+    const fim = campo.value.length;
+    try { campo.setSelectionRange(fim, fim); } catch (e) { /* campo sem seleção */ }
+  }
+
+  function retomar(salvo) {
+    const n = exercicio.setores.length;
+    const lista = function (valor) { return Array.isArray(valor) ? valor : []; };
+    partida = {
+      inicio: salvo.inicio,
+      respostas: exercicio.setores.map(function (s, i) { return String(lista(salvo.respostas)[i] || ''); }),
+      erros: Number.isInteger(salvo.erros) && salvo.erros > 0 ? salvo.erros : 0,
+      conferencias: lista(salvo.conferencias).filter(function (c) { return Array.isArray(c) && c.length === n; }),
+      marcas: lista(salvo.marcas).slice(0, n),
+      comecouEm: typeof salvo.comecouEm === 'string' ? salvo.comecouEm : Desafio.hoje(salvo.inicio)
+    };
+    mostrarJogo();
+  }
+
+  function desenharPlacar() {
+    const erros = partida.erros;
+    el.placar.textContent = erros === 0
+      ? 'Cada conferência com erro soma ' + Desafio.PENALIDADE + ' s.'
+      : plural(erros, 'erro', 'erros') + ' até agora: +' + erros * Desafio.PENALIDADE + ' s no tempo.';
+  }
+
+  function mostrarJogo() {
+    pararContagem();
+    desenharCabecalho(true);
     el.inicio.hidden = true;
     el.form.hidden = false;
+    el.form.classList.remove('terminado');
     el.acoes.hidden = false;
+    el.confirmar.hidden = true;
     el.resultado.hidden = true;
-    desenharLinhas(respostas, null);
+    el.aviso.textContent = '';
+    desenharLinhas(partida.respostas, false);
+    desenharTamanhos();
+    partida.marcas.forEach(function (marca, i) { marcarLinha(i, marca || null); });
+    desenharMapa(partida.respostas, partida.marcas);
+    desenharPlacar();
     ligarRelogio();
   }
 
   function conferir() {
-    if (!exercicio || inicio === null) return;
+    if (!partida) return;
     const respostas = lerRespostas();
-    const vazios = respostas.filter(function (r) { return r.trim() === ''; }).length;
-    if (vazios && !avisouVazios) {
-      avisouVazios = true;
-      el.aviso.textContent = '';
-      el.aviso.append(caixaAviso((vazios === 1 ? 'Falta 1 resposta.' : 'Faltam ' + vazios + ' respostas.') +
-        ' Clique em Conferir de novo para entregar assim mesmo.'));
-      const campos = el.linhas.querySelectorAll('input');
-      campos[respostas.findIndex(function (r) { return r.trim() === ''; })].focus();
+    partida.respostas = respostas;
+
+    // Resposta faltando ou fora do formato: avisa sem contar como erro.
+    const pendentes = [];
+    respostas.forEach(function (texto, i) {
+      const lido = Desafio.lerResposta(texto);
+      if (lido === null) pendentes.push([i, { titulo: 'Falta responder', aviso: 'Escreva a rede e o prefixo deste setor.' }]);
+      else if (lido.erro) pendentes.push([i, { titulo: 'Confira o formato', aviso: lido.erro }]);
+    });
+    if (pendentes.length) {
+      for (const [i, marca] of pendentes) {
+        partida.marcas[i] = null;
+        marcarLinha(i, marca);
+      }
+      mensagem('aviso', (pendentes.length === 1
+        ? 'Uma resposta está faltando ou fora do formato.'
+        : pendentes.length + ' respostas estão faltando ou fora do formato.') + ' Isso não conta como erro.');
+      el.linhas.querySelectorAll('input')[pendentes[0][0]].focus();
       return;
     }
 
-    const segundos = Math.round((Date.now() - inicio) / 1000);
-    pararRelogio();
-    apagarAndamento(chaveDo(exercicio));
     const resultado = Desafio.corrigir(exercicio, respostas);
-    if (exercicio.tipo === 'desafio') {
-      salvarDia(exercicio.data, {
-        acertos: resultado.acertos,
-        total: resultado.total,
-        segundos: segundos,
-        jogadoEm: hoje(),
-        respostas: respostas
-      });
+    partida.conferencias.push(resultado.itens.map(function (i) { return i.certo; }));
+    partida.marcas = resultado.itens.map(function (i) { return { certo: i.certo, erro: i.erro, motivo: i.motivo }; });
+    if (resultado.perfeito) {
+      terminar(resultado, false);
+      return;
     }
-    mostrarResultado(respostas, segundos);
+
+    partida.erros += 1;
+    salvarAndamento();
+    partida.marcas.forEach(function (marca, i) { marcarLinha(i, marca, i); });
+    desenharMapa(partida.respostas, partida.marcas);
+    desenharPlacar();
+    atualizarRelogio();
+    mostrarPenalidade();
+    mensagem('erro', resultado.acertos + ' de ' + resultado.total + ' certos. Corrija as linhas marcadas e confira de novo: mais ' +
+      Desafio.PENALIDADE + ' segundos no tempo.');
+    const primeiroErrado = resultado.itens.findIndex(function (i) { return !i.certo; });
+    el.linhas.querySelectorAll('input')[primeiroErrado].focus();
+  }
+
+  // O jogo acabou: tudo certo ou a pessoa desistiu.
+  function terminar(resultado, desistiu) {
+    const registro = {
+      v: 2,
+      concluido: !desistiu,
+      desistiu: desistiu,
+      segundos: segundosDaPartida(Date.now()),
+      erros: partida.erros,
+      conferencias: partida.conferencias,
+      respostas: partida.respostas,
+      acertos: resultado.acertos,
+      total: resultado.total,
+      jogadoEm: partida.comecouEm
+    };
+    pararRelogio();
+    apagarAndamento();
+    if (exercicio.tipo === 'desafio') salvarDia(exercicio.data, registro);
+    partida = null;
+    mostrarFinal(registro, true);
     desenharEstatisticas();
     desenharFaixa();
-    el.resultado.focus({ preventScroll: true });
-    el.resultado.scrollIntoView({ block: 'nearest' });
+  }
+
+  function desistir() {
+    if (!partida) return;
+    partida.respostas = lerRespostas();
+    terminar(Desafio.corrigir(exercicio, partida.respostas), true);
   }
 
   function estadoDoExercicio() {
@@ -310,83 +614,127 @@
     };
   }
 
-  function mostrarResultado(respostas, segundos) {
-    const resultado = Desafio.corrigir(exercicio, respostas);
-    inicio = null;
+  function numero(lista, rotulo, valor, detalhe) {
+    const grupo = criar('div', 'final-numero');
+    const dd = criar('dd', '', valor);
+    if (detalhe) dd.append(criar('span', 'final-detalhe', detalhe));
+    grupo.append(criar('dt', '', rotulo), dd);
+    lista.append(grupo);
+  }
+
+  function mostrarFinal(registro, agora) {
+    pararRelogio();
+    pararContagem();
+    partida = null;
+    desenharCabecalho(true);
     el.inicio.hidden = true;
     el.form.hidden = false;
+    el.form.classList.add('terminado');
     el.acoes.hidden = true;
+    el.confirmar.hidden = true;
     el.aviso.textContent = '';
-    desenharLinhas(respostas, resultado);
-    el.cronometro.textContent = Desafio.formatarTempo(segundos);
+
+    const resultado = Desafio.corrigir(exercicio, registro.respostas);
+    const marcas = resultado.itens.map(function (i) { return { certo: i.certo, erro: i.erro, motivo: i.motivo }; });
+    desenharLinhas(registro.respostas, true);
+    resultado.itens.forEach(function (item, i) {
+      marcarLinha(i, marcas[i], agora ? i : null, item.certo ? '' : item.esperado);
+    });
+    desenharMapa(registro.respostas, marcas);
+    el.cronometro.textContent = Desafio.formatarTempo(registro.segundos);
     el.cronometro.classList.add('parado');
 
-    const caixa = el.resultado;
-    caixa.textContent = '';
-    caixa.hidden = false;
+    const caixaFinal = el.resultado;
+    caixaFinal.textContent = '';
+    caixaFinal.hidden = false;
+    caixaFinal.classList.toggle('aparece', Boolean(agora) && !semMovimento());
 
-    const placar = criar('div', 'placar');
-    const numero = criar('p', 'placar-numero');
-    numero.append(
-      criar('strong', '', resultado.acertos + ' de ' + resultado.total),
-      (resultado.acertos === 1 ? ' certa' : ' certas') + ' em ' + Desafio.formatarTempo(segundos)
-    );
-    const quadrados = criar('span', 'quadrados');
-    quadrados.setAttribute('aria-hidden', 'true');
-    for (const item of resultado.itens) quadrados.append(criar('span', 'quadrado' + (item.certo ? '' : ' errado')));
-    placar.append(numero, quadrados);
-    caixa.append(placar);
-    caixa.append(criar('p', 'placar-frase', resultado.perfeito
-      ? 'Tudo certo. Mande para alguém tentar o mesmo exercício.'
-      : 'Embaixo de cada resposta errada está o motivo e a resposta pela ordem do maior para o menor.'));
+    const titulo = criar('p', 'final-titulo ' + (registro.concluido ? 'final-certo' : 'final-fim'));
+    const icone = criar('span', 'icone');
+    icone.innerHTML = ICONES[registro.concluido ? 'certo' : 'errado'];
+    let frase;
+    if (registro.concluido) frase = 'Tudo certo!';
+    else if (registro.desistiu) frase = 'Você desistiu. A solução está embaixo de cada linha errada.';
+    else frase = 'Terminou com ' + registro.acertos + ' de ' + registro.total + ' certas.';
+    titulo.append(icone, criar('strong', '', frase));
+    caixaFinal.append(titulo);
 
-    const texto = Desafio.textoParaCompartilhar(exercicio, resultado, segundos);
-    const link = Desafio.linkDoExercicio(exercicio);
-    const acoes = criar('div', 'acoes compartilhar');
+    const lista = criar('dl', 'final-numeros');
+    const penalidade = registro.erros * Desafio.PENALIDADE;
+    numero(lista, 'Tempo', Desafio.formatarTempo(registro.segundos),
+      penalidade ? 'com +' + penalidade + ' s de penalidade' : '');
+    numero(lista, 'Erros', String(registro.erros || 0),
+      plural(registro.conferencias ? registro.conferencias.length : 1, 'conferência', 'conferências'));
+    if (exercicio.tipo === 'desafio' && registro.jogadoEm === exercicio.data) {
+      const e = Desafio.estatisticas(dias(), hoje());
+      numero(lista, 'Sequência', plural(e.sequencia, 'dia', 'dias'), e.melhorSequencia > e.sequencia ? 'melhor: ' + e.melhorSequencia : '');
+    }
+    caixaFinal.append(lista);
 
-    if (navigator.share && window.matchMedia && matchMedia('(pointer: coarse)').matches) {
-      const compartilhar = botao('Compartilhar', 'botao');
-      compartilhar.addEventListener('click', function () {
-        navigator.share({ text: texto }).catch(function () { /* a pessoa desistiu */ });
-      });
-      acoes.append(compartilhar);
+    if (registro.concluido && resultado.outraOrdem) {
+      caixaFinal.append(criar('p', 'dica', 'Você usou uma ordem diferente da do maior para o menor, e ela também vale: nenhum bloco sobrepõe outro.'));
     }
 
-    const copiar = botao('Copiar resultado', 'botao');
-    copiar.addEventListener('click', function () { opcoes.copiar(texto, copiar); });
+    const acoes = criar('div', 'acoes compartilhar');
+    if (registro.concluido) {
+      const texto = Desafio.textoParaCompartilhar(exercicio, registro);
+      const previa = criar('div', 'previa');
+      previa.append(criar('p', 'dica', 'Desafie alguém: o texto mostra o seu tempo e cada conferência, sem as respostas.'));
+      previa.append(criar('pre', 'previa-texto', texto));
 
-    const whatsapp = criar('a', 'botao botao-discreto', 'Enviar no WhatsApp');
-    whatsapp.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
-    whatsapp.target = '_blank';
-    whatsapp.rel = 'noopener';
+      const compartilhar = botao('Compartilhar resultado', 'botao');
+      compartilhar.addEventListener('click', function () {
+        if (navigator.share && window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+          navigator.share({ text: texto }).catch(function () { /* a pessoa desistiu de compartilhar */ });
+        } else {
+          opcoes.copiar(texto, compartilhar);
+        }
+      });
 
-    const nota = criar('p', 'dica nota-linkedin', 'Copiei o resultado. No LinkedIn, cole no texto do post.');
-    nota.hidden = true;
-    const linkedin = criar('a', 'botao botao-discreto', 'Postar no LinkedIn');
-    linkedin.href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(link);
-    linkedin.target = '_blank';
-    linkedin.rel = 'noopener';
-    linkedin.addEventListener('click', function () {
-      opcoes.copiar(texto, linkedin);
-      nota.hidden = false;
-    });
+      const whatsapp = criar('a', 'botao botao-discreto', 'Enviar no WhatsApp');
+      whatsapp.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+      whatsapp.target = '_blank';
+      whatsapp.rel = 'noopener';
+
+      const nota = criar('p', 'dica nota-linkedin', 'Copiei o resultado. No LinkedIn, cole no texto do post.');
+      nota.hidden = true;
+      const linkedin = criar('a', 'botao botao-discreto', 'Postar no LinkedIn');
+      linkedin.href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(Desafio.linkDoExercicio(exercicio));
+      linkedin.target = '_blank';
+      linkedin.rel = 'noopener';
+      linkedin.addEventListener('click', function () {
+        opcoes.copiar(texto, linkedin);
+        nota.hidden = false;
+      });
+      acoes.append(compartilhar, whatsapp, linkedin);
+      caixaFinal.append(acoes, nota, previa);
+    } else {
+      caixaFinal.append(acoes);
+    }
 
     const conta = botao('Ver a conta passo a passo', 'botao botao-discreto');
     conta.addEventListener('click', function () { opcoes.abrirNoPlanejador(estadoDoExercicio()); });
-
-    acoes.append(copiar, whatsapp, linkedin, conta);
-    caixa.append(acoes, nota);
+    acoes.append(conta);
 
     if (exercicio.tipo === 'treino') {
       const outro = botao('Outro treino ' + Desafio.NIVEIS[exercicio.nivel].nome, 'botao botao-discreto');
       outro.addEventListener('click', function () { irParaTreino(exercicio.nivel); });
-      const linha = criar('div', 'acoes outro-treino');
-      linha.append(outro);
-      caixa.append(linha);
-    } else if (exercicio.data === hoje()) {
-      const proximo = criar('p', 'dica proximo-desafio');
-      caixa.append(proximo);
+      acoes.append(outro);
+    } else if (!doDiaDeHoje()) {
+      const hojeLink = criar('a', 'botao botao-discreto', 'Ir para o desafio de hoje');
+      hojeLink.href = '#desafio';
+      acoes.append(hojeLink);
+    }
+
+    if (exercicio.tipo === 'desafio' && doDiaDeHoje()) {
+      const proximo = criar('p', 'proximo-desafio');
+      caixaFinal.append(proximo);
       ligarContagem(proximo);
+    }
+
+    if (agora) {
+      caixaFinal.focus({ preventScroll: true });
+      el.rotulo.closest('.painel').scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
     }
   }
 
@@ -394,18 +742,17 @@
 
   function desenharEstatisticas() {
     const e = Desafio.estatisticas(dias(), hoje());
-    const plural = function (n) { return n + (n === 1 ? ' dia' : ' dias'); };
     el.numeros.textContent = '';
     const item = function (rotulo, valor) {
       const grupo = criar('div', 'numero');
       grupo.append(criar('dt', '', rotulo), criar('dd', '', valor));
       el.numeros.append(grupo);
     };
-    item('Desafios feitos', String(e.jogados));
-    item('Com tudo certo', String(e.perfeitos));
-    item('Sequência', plural(e.sequencia));
-    item('Melhor sequência', plural(e.melhorSequencia));
-    item('Melhor tempo com tudo certo', e.melhorTempo === null ? 'ainda não tem' : Desafio.formatarTempo(e.melhorTempo));
+    item('Jogados', String(e.jogados));
+    item('Concluídos', String(e.concluidos));
+    item('Sequência', plural(e.sequencia, 'dia', 'dias'));
+    item('Melhor sequência', plural(e.melhorSequencia, 'dia', 'dias'));
+    item('Melhor tempo', e.melhorTempo === null ? 'ainda não tem' : Desafio.formatarTempo(e.melhorTempo));
   }
 
   function desenharFaixa() {
@@ -413,18 +760,20 @@
     if (!alvo) return;
     const dia = hoje();
     const ex = Desafio.desafioDoDia(dia);
-    const feito = dias()[dia];
+    const feito = Desafio.normalizarRegistro(dias()[dia], ex);
     alvo.textContent = '';
     const texto = criar('p', 'faixa-texto');
-    texto.append(criar('strong', '', 'Desafio do dia' + (ex.numero >= 1 ? ' #' + ex.numero : '')));
-    if (feito) {
+    texto.append(criar('strong', '', 'Desafio do dia #' + ex.numero));
+    if (feito && feito.concluido) {
       const sequencia = Desafio.estatisticas(dias(), dia).sequencia;
-      texto.append(' Você fez ' + feito.acertos + ' de ' + feito.total + ' em ' + Desafio.formatarTempo(feito.segundos) + '.' +
+      texto.append(' Você concluiu em ' + Desafio.formatarTempo(feito.segundos) + ', ' + Desafio.textoDosErros(feito.erros) + '.' +
         (sequencia > 1 ? ' Sequência de ' + sequencia + ' dias.' : '') + ' Amanhã tem outro.');
+    } else if (feito) {
+      texto.append(' Você já jogou o de hoje. Amanhã tem outro.');
     } else {
-      texto.append(' Divida ' + ex.redeBase + ' entre ' + ex.setores.length + ' setores. Quanto tempo você leva?');
+      texto.append(' Uma rede nova para dividir entre os setores. Quanto tempo você leva?');
     }
-    const link = criar('a', feito ? 'botao botao-discreto' : 'botao', feito ? 'Ver resultado' : 'Fazer o desafio');
+    const link = criar('a', feito ? 'botao botao-discreto' : 'botao', feito ? 'Ver resultado' : 'Jogar');
     link.href = '#desafio';
     alvo.append(texto, link);
     alvo.hidden = false;
@@ -441,17 +790,14 @@
     pararRelogio();
     pararContagem();
     exercicio = exercicioDaRota(rota);
-    desenharCabecalho();
     desenharEstatisticas();
-    const feito = exercicio.tipo === 'desafio' ? dias()[exercicio.data] : null;
-    const andamento = andamentos()[chaveDo(exercicio)];
-    if (feito && Array.isArray(feito.respostas)) {
-      mostrarResultado(feito.respostas, feito.segundos);
-    } else if (andamento && typeof andamento.inicio === 'number') {
-      comecar(andamento.inicio, andamento.respostas);
-    } else {
-      mostrarInicio();
-    }
+    const feito = exercicio.tipo === 'desafio' ? Desafio.normalizarRegistro(dias()[exercicio.data], exercicio) : null;
+    const salvo = andamentos()[chaveDo(exercicio)];
+    if (feito) mostrarFinal(feito, false);
+    else if (salvo && typeof salvo.inicio === 'number') retomar(salvo);
+    else mostrarInicio();
+    // Primeira visita: as regras abrem sozinhas, antes do Jogar.
+    if (!ler(CHAVE_REGRAS, false)) abrirRegras(true);
   }
 
   function sair() {
@@ -462,10 +808,19 @@
   function iniciar(config) {
     opcoes = Object.assign(opcoes, config);
 
-    el.comecar.addEventListener('click', function () {
-      comecar();
-      const primeiro = el.linhas.querySelector('input');
-      if (primeiro) primeiro.focus();
+    el.jogar.addEventListener('click', comecar);
+    el.abrirRegras.addEventListener('click', function () { abrirRegras(false); });
+    el.inicioRegras.addEventListener('click', function () { abrirRegras(true); });
+
+    // Ao entrar num campo que só tem o começo escrito, o cursor vai para o fim.
+    el.linhas.addEventListener('focusin', function (evento) {
+      const campo = evento.target.closest('input');
+      if (campo && !campo.readOnly && valorDoCampo(campo) === '') setTimeout(function () { cursorNoFim(campo); }, 0);
+    });
+    el.regras.addEventListener('close', aoFecharRegras);
+    el.regras.addEventListener('click', function (evento) {
+      // Clique no fundo escuro, fora da caixa, também fecha.
+      if (evento.target === el.regras || evento.target.closest('[data-fechar]')) fecharRegras();
     });
 
     el.form.addEventListener('submit', function (evento) {
@@ -473,9 +828,17 @@
       conferir();
     });
 
-    el.linhas.addEventListener('input', function () {
-      if (!exercicio || inicio === null) return;
-      salvarAndamento(chaveDo(exercicio), { inicio: inicio, respostas: lerRespostas() });
+    el.linhas.addEventListener('input', function (evento) {
+      if (!partida) return;
+      const campo = evento.target.closest('input');
+      if (!campo) return;
+      const i = Array.from(el.linhas.querySelectorAll('input')).indexOf(campo);
+      partida.respostas[i] = valorDoCampo(campo);
+      // A marca da conferência anterior não vale mais para a resposta nova.
+      if (partida.marcas[i]) partida.marcas[i] = null;
+      marcarLinha(i, null);
+      salvarAndamento();
+      agendarMapa();
     });
 
     // Enter vai para o próximo campo; no último, confere.
@@ -489,6 +852,18 @@
       if (proximo) proximo.focus();
       else conferir();
     });
+
+    el.desistir.addEventListener('click', function () {
+      el.acoes.hidden = true;
+      el.confirmar.hidden = false;
+      el.desistirNao.focus();
+    });
+    el.desistirNao.addEventListener('click', function () {
+      el.confirmar.hidden = true;
+      el.acoes.hidden = false;
+      el.desistir.focus();
+    });
+    el.desistirSim.addEventListener('click', desistir);
 
     for (const b of el.treino) {
       b.addEventListener('click', function () { irParaTreino(b.dataset.nivel); });

@@ -2,10 +2,11 @@
  * Desafio de VLSM: gera exercícios a partir de uma semente, corrige as
  * respostas e calcula o histórico de quem joga.
  *
- * O desafio do dia sai da data. Todo mundo recebe o mesmo exercício no mesmo
- * dia sem servidor nenhum, e por isso o gerador não pode mudar: qualquer
- * mudança troca o exercício de todos os dias. Se for preciso mudar, aumente
- * VERSAO.
+ * O desafio do dia sai da data no horário de Brasília (America/Sao_Paulo),
+ * qualquer que seja o fuso do aparelho. Todo mundo recebe o mesmo exercício
+ * no mesmo dia sem servidor nenhum, e por isso o gerador não pode mudar:
+ * qualquer mudança troca o exercício de todos os dias. Se for preciso mudar,
+ * aumente VERSAO.
  *
  * Funciona no navegador (window.Desafio) e no Node (require('./desafio.js')).
  */
@@ -22,6 +23,9 @@
   const VERSAO = 1;
   const PRIMEIRO_DIA = '2026-12-22'; // desafio #1
   const ENDERECO = 'https://peclat.github.io/planejador-vlsm/';
+  const FUSO = 'America/Sao_Paulo';
+  const PENALIDADE = 10; // segundos somados a cada conferência com erro
+  const LINHAS_NO_TEXTO = 8; // conferências mostradas no texto para compartilhar
 
   // Os blocos saem como frações da rede base: divisor 4 num /24 dá um bloco de 64.
   const NIVEIS = {
@@ -63,6 +67,16 @@
       'Qualidade', 'Secretaria', 'Manutenção', 'Expedição']
   };
   const LINKS = ['Link WAN', 'Link entre roteadores', 'Link Matriz-Filial'];
+
+  // Os tipos de erro da correção. Nenhum deles entrega a resposta.
+  const ERROS = {
+    vazio: 'Sem resposta',
+    invalido: 'Endereço de rede inválido',
+    pequeno: 'Bloco pequeno demais',
+    grande: 'Bloco maior que o necessário',
+    sobrepoe: 'Sobrepõe outro setor',
+    fora: 'Fora da rede base'
+  };
 
   // ---------- sorteio com semente ----------
   // Os operadores de bit daqui são de propósito: o sorteio trabalha com
@@ -178,8 +192,7 @@
     return s.item(opcoes);
   }
 
-  function gerarExercicio(semente, nivelPedido) {
-    const chave = NIVEIS[nivelPedido] ? nivelPedido : 'medio';
+  function sortearExercicio(semente, chave) {
     const nivel = NIVEIS[chave];
     const s = sorteador('vlsm-v' + VERSAO + '|' + semente + '|' + chave);
     const prefixo = s.item(nivel.prefixos);
@@ -195,6 +208,18 @@
       return { nome: nome, hosts: hosts };
     });
     return { nivel: chave, redeBase: redeBase, setores: s.embaralhar(setores) };
+  }
+
+  // Todo exercício precisa ter solução. O sorteio já garante isso quase
+  // sempre; se um dia falhar, tenta sementes derivadas da mesma, sempre na
+  // mesma ordem. Exercício que já tinha solução continua igual.
+  function gerarExercicio(semente, nivelPedido) {
+    const chave = NIVEIS[nivelPedido] ? nivelPedido : 'medio';
+    let exercicio = sortearExercicio(semente, chave);
+    for (let tentativa = 1; tentativa <= 50 && !temSolucao(exercicio); tentativa++) {
+      exercicio = sortearExercicio(semente + '#' + tentativa, chave);
+    }
+    return exercicio;
   }
 
   function desafioDoDia(data) {
@@ -233,6 +258,10 @@
     });
   }
 
+  function temSolucao(exercicio) {
+    return resolver(exercicio).erros.length === 0;
+  }
+
   // "192.168.1.64/27" ou "192.168.1.64 255.255.255.224".
   // Devolve null se estiver vazio, { erro } ou { ip, prefixo }.
   function lerResposta(texto) {
@@ -256,6 +285,13 @@
     return { ip: ip, prefixo: prefixo };
   }
 
+  /*
+   * Confere as respostas. Vale qualquer divisão em que cada setor tem o menor
+   * bloco que comporta os hosts, alinhado, dentro da rede base e sem sobrepor
+   * outro setor. Cada item errado traz o tipo do erro (uma chave de ERROS) e
+   * um motivo que explica sem dar a resposta. "esperado" é a resposta pela
+   * ordem do maior para o menor, para mostrar só no fim.
+   */
   function corrigir(exercicio, respostas) {
     const plano = resolver(exercicio);
     const porOrdem = [];
@@ -271,50 +307,45 @@
         hosts: setor.hosts,
         resposta: String(lista[i] == null ? '' : lista[i]).trim(),
         certo: false,
+        erro: null,
         motivo: '',
         esperado: e.rede + '/' + e.prefixo,
         normalizada: null,
         n: null
       };
+      function errar(tipo, motivo) {
+        item.erro = tipo;
+        item.motivo = motivo;
+        return item;
+      }
+
       const lido = lerResposta(item.resposta);
-      if (lido === null) {
-        item.motivo = 'Ficou sem resposta.';
-        return item;
-      }
-      if (lido.erro) {
-        item.motivo = lido.erro;
-        return item;
-      }
+      if (lido === null) return errar('vazio', 'Ficou sem resposta.');
+      if (lido.erro) return errar('invalido', lido.erro);
       const p = lido.prefixo;
       if (p > 30) {
-        item.motivo = 'Na conta clássica, um /' + p + ' fica sem endereço útil depois de rede e broadcast. O menor bloco aqui é o /30.';
-        return item;
+        return errar('pequeno', 'Na conta clássica, um /' + p + ' fica sem endereço útil depois de rede e broadcast. O menor bloco aqui é o /30.');
       }
       if (p < base.prefixo) {
-        item.motivo = 'Um /' + p + ' é maior que a rede base inteira, ' + exercicio.redeBase + '.';
-        return item;
+        return errar('fora', 'Um /' + p + ' é maior que a rede base inteira, ' + exercicio.redeBase + '.');
       }
       // Com o prefixo igual ou maior que o da base, o bloco que contém o IP
       // fica inteiro dentro da base ou inteiro fora dela: basta olhar o IP.
       if (lido.ip < base.n.rede || lido.ip > base.n.fim) {
-        item.motivo = 'Fica fora da rede base, ' + exercicio.redeBase + '.';
-        return item;
+        return errar('fora', 'Fica fora da rede base, ' + exercicio.redeBase + '.');
       }
       const tamanho = VLSM.tamanhoDoBloco(p);
       if (tamanho - 2 < setor.hosts) {
-        item.motivo = 'Não cabe: um /' + p + ' tem ' + milhar(tamanho - 2) + ' endereços utilizáveis e o setor precisa de ' +
-          milhar(setor.hosts) + '.';
-        return item;
+        return errar('pequeno', 'Não cabe: um /' + p + ' tem ' + milhar(tamanho - 2) + ' endereços utilizáveis e o setor precisa de ' +
+          milhar(setor.hosts) + '.');
       }
       if (p < e.prefixo) {
-        item.motivo = 'Cabe, mas desperdiça: um /' + e.prefixo + ', com ' + milhar(e.uteis) + ' utilizáveis, já bastava.';
-        return item;
+        return errar('grande', 'Um /' + p + ' tem ' + milhar(tamanho - 2) + ' endereços utilizáveis, e ' + milhar(setor.hosts) +
+          (setor.hosts === 1 ? ' host cabe' : ' hosts cabem') + ' num bloco menor.');
       }
       if (lido.ip % tamanho !== 0) {
-        const inicio = lido.ip - (lido.ip % tamanho);
-        item.motivo = VLSM.numeroParaIp(lido.ip) + ' não é o começo de um /' + p + '. Os blocos /' + p + ' começam a cada ' +
-          milhar(tamanho) + ' endereços, e esse IP fica dentro de ' + VLSM.numeroParaIp(inicio) + '/' + p + '.';
-        return item;
+        return errar('invalido', VLSM.numeroParaIp(lido.ip) + ' não é o começo de um /' + p + '. Os blocos /' + p +
+          ' começam a cada ' + milhar(tamanho) + ' endereços.');
       }
       item.certo = true;
       item.normalizada = VLSM.numeroParaIp(lido.ip) + '/' + p;
@@ -336,17 +367,75 @@
       }
     }
     itens.forEach(function (item, i) {
-      if (sobrepostas[i].length) {
-        const outro = itens[sobrepostas[i][0]];
-        item.certo = false;
-        item.motivo = 'Sobrepõe a resposta de ' + outro.nome + ' (' + outro.normalizada + ').';
-      } else if (item.certo && item.normalizada !== item.esperado) {
-        item.motivo = 'A ordem do maior para o menor daria ' + item.esperado + ', mas a sua também vale: não sobrepõe nada.';
-      }
+      if (!sobrepostas[i].length) return;
+      const outro = itens[sobrepostas[i][0]];
+      item.certo = false;
+      item.erro = 'sobrepoe';
+      item.motivo = 'Invade o bloco de ' + outro.nome + ' (' + outro.normalizada + ').';
     });
 
     const acertos = itens.filter(function (i) { return i.certo; }).length;
-    return { itens: itens, acertos: acertos, total: itens.length, perfeito: acertos === itens.length };
+    const perfeito = acertos === itens.length;
+    return {
+      itens: itens,
+      acertos: acertos,
+      total: itens.length,
+      perfeito: perfeito,
+      // Tudo certo, mas numa ordem diferente da do maior para o menor.
+      outraOrdem: perfeito && itens.some(function (i) { return i.normalizada !== i.esperado; })
+    };
+  }
+
+  /*
+   * Onde cada resposta cai na rede base, para a barra que se preenche
+   * enquanto a pessoa digita. Resposta mal escrita ou fora da base não
+   * aparece. inicio e largura são frações da base, de 0 a 1.
+   */
+  function blocosDasRespostas(exercicio, respostas) {
+    const base = VLSM.lerRedeBase(exercicio.redeBase);
+    const fim = base.rede + base.tamanho - 1;
+    const blocos = [];
+    (respostas || []).forEach(function (texto, i) {
+      const lido = lerResposta(texto);
+      if (!lido || lido.erro) return;
+      const de = Math.max(lido.ip, base.rede);
+      const ate = Math.min(lido.ip + VLSM.tamanhoDoBloco(lido.prefixo) - 1, fim);
+      if (de > ate) return;
+      blocos.push({
+        indice: i,
+        prefixo: lido.prefixo,
+        de: de,
+        ate: ate,
+        inicio: (de - base.rede) / base.tamanho,
+        largura: (ate - de + 1) / base.tamanho,
+        sobreposto: false
+      });
+    });
+    for (let i = 0; i < blocos.length; i++) {
+      for (let j = i + 1; j < blocos.length; j++) {
+        if (blocos[i].de <= blocos[j].ate && blocos[j].de <= blocos[i].ate) {
+          blocos[i].sobreposto = true;
+          blocos[j].sobreposto = true;
+        }
+      }
+    }
+    // Endereços cobertos, contando uma vez só o que está sobreposto.
+    let ocupados = 0;
+    let cobertoAte = -1;
+    for (const b of blocos.slice().sort(function (x, y) { return x.de - y.de; })) {
+      const desde = Math.max(b.de, cobertoAte + 1);
+      if (b.ate >= desde) {
+        ocupados += b.ate - desde + 1;
+        cobertoAte = b.ate;
+      }
+    }
+    return {
+      blocos: blocos,
+      ocupados: ocupados,
+      total: base.tamanho,
+      primeiro: VLSM.numeroParaIp(base.rede),
+      ultimo: VLSM.numeroParaIp(fim)
+    };
   }
 
   // ---------- datas ----------
@@ -373,6 +462,58 @@
     return data.getFullYear() + '-' + doisDigitos(data.getMonth() + 1) + '-' + doisDigitos(data.getDate());
   }
 
+  function emMilissegundos(instante) {
+    if (instante instanceof Date) return instante.getTime();
+    return typeof instante === 'number' ? instante : Date.now();
+  }
+
+  let relogioDeSaoPaulo = null;
+
+  // Data e hora em São Paulo, até o segundo. Navegador sem fuso no Intl
+  // (muito antigo) usa UTC-3, que é o horário de Brasília desde 2019.
+  function horaEmSaoPaulo(instante) {
+    const ms = emMilissegundos(instante);
+    try {
+      if (!relogioDeSaoPaulo) {
+        relogioDeSaoPaulo = new Intl.DateTimeFormat('en-US', {
+          timeZone: FUSO, hourCycle: 'h23',
+          year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
+        });
+      }
+      const p = {};
+      for (const parte of relogioDeSaoPaulo.formatToParts(new Date(ms))) p[parte.type] = Number(parte.value);
+      return { ano: p.year, mes: p.month, dia: p.day, hora: p.hour % 24, minuto: p.minute, segundo: p.second };
+    } catch (erro) {
+      const d = new Date(ms - 3 * 3600000);
+      return {
+        ano: d.getUTCFullYear(), mes: d.getUTCMonth() + 1, dia: d.getUTCDate(),
+        hora: d.getUTCHours(), minuto: d.getUTCMinutes(), segundo: d.getUTCSeconds()
+      };
+    }
+  }
+
+  // A data do desafio que vale agora para todo mundo: a de São Paulo.
+  function hoje(instante) {
+    const h = horaEmSaoPaulo(instante);
+    return h.ano + '-' + doisDigitos(h.mes) + '-' + doisDigitos(h.dia);
+  }
+
+  // Instante (em milissegundos) da próxima meia-noite de São Paulo, quando sai o desafio novo.
+  function proximaVirada(instante) {
+    const ms = emMilissegundos(instante);
+    const relogio = function (t) {
+      const h = horaEmSaoPaulo(t);
+      return Date.UTC(h.ano, h.mes - 1, h.dia, h.hora, h.minuto, h.segundo);
+    };
+    const agora = horaEmSaoPaulo(ms);
+    const meiaNoite = Date.UTC(agora.ano, agora.mes - 1, agora.dia + 1);
+    const redondo = ms - (((ms % 1000) + 1000) % 1000);
+    let t = meiaNoite - (relogio(redondo) - redondo);
+    // Se a diferença para UTC mudar até lá (horário de verão), corrige uma vez.
+    t = meiaNoite - (relogio(t) - t);
+    return t;
+  }
+
   function dataBR(data) {
     const partes = String(data).split('-');
     return partes[2] + '/' + partes[1] + '/' + partes[0];
@@ -394,42 +535,76 @@
   // ---------- histórico e compartilhamento ----------
 
   /*
-   * dias = { '2026-12-22': { acertos, total, segundos, jogadoEm } }
+   * Registro de um dia jogado:
+   *   { v: 2, concluido, desistiu, segundos, erros, conferencias, respostas,
+   *     acertos, total, jogadoEm }
+   * segundos já inclui a penalidade; conferencias guarda, para cada vez que
+   * a pessoa clicou em Conferir, quais setores estavam certos.
+   * Os registros antigos, de antes do relógio com penalidade, tinham uma
+   * conferência só: { acertos, total, segundos, jogadoEm, respostas }.
+   */
+  function normalizarRegistro(registro, exercicio) {
+    if (!registro || typeof registro !== 'object') return null;
+    if (registro.v === 2) return registro;
+    const respostas = Array.isArray(registro.respostas) ? registro.respostas : [];
+    const resultado = corrigir(exercicio, respostas);
+    return {
+      v: 2,
+      concluido: resultado.perfeito,
+      desistiu: false,
+      segundos: registro.segundos,
+      erros: 0,
+      conferencias: [resultado.itens.map(function (i) { return i.certo; })],
+      respostas: respostas,
+      acertos: resultado.acertos,
+      total: resultado.total,
+      jogadoEm: registro.jogadoEm
+    };
+  }
+
+  function concluiu(registro) {
+    return registro.v === 2 ? registro.concluido === true : registro.acertos === registro.total;
+  }
+
+  /*
+   * dias = { '2026-12-22': registro }
    * Só conta o desafio feito no próprio dia: um desafio antigo aberto por
-   * link não entra na sequência.
+   * link não entra. A sequência conta os dias concluídos seguidos; um dia
+   * jogado sem concluir zera a sequência.
    */
   function estatisticas(dias, hoje) {
-    const numeros = [];
-    let perfeitos = 0;
+    const jogados = new Set();
+    const concluidos = [];
     let melhorTempo = null;
     for (const data of Object.keys(dias || {})) {
       const r = dias[data];
       const n = diaNumero(data);
       if (!r || n === null || r.jogadoEm !== data) continue;
-      numeros.push(n);
-      if (r.acertos === r.total) {
-        perfeitos++;
+      jogados.add(n);
+      if (concluiu(r)) {
+        concluidos.push(n);
         if (typeof r.segundos === 'number' && (melhorTempo === null || r.segundos < melhorTempo)) melhorTempo = r.segundos;
       }
     }
-    numeros.sort(function (a, b) { return a - b; });
+    concluidos.sort(function (a, b) { return a - b; });
     let melhorSequencia = 0;
     let corrida = 0;
-    numeros.forEach(function (n, i) {
-      corrida = i > 0 && n === numeros[i - 1] + 1 ? corrida + 1 : 1;
+    concluidos.forEach(function (n, i) {
+      corrida = i > 0 && n === concluidos[i - 1] + 1 ? corrida + 1 : 1;
       melhorSequencia = Math.max(melhorSequencia, corrida);
     });
-    const feitos = new Set(numeros);
+    const feitos = new Set(concluidos);
     let dia = diaNumero(hoje);
-    if (dia !== null && !feitos.has(dia)) dia -= 1; // hoje ainda não jogou: a sequência de ontem continua valendo
+    // Hoje ainda não jogou: a sequência que vem de ontem continua valendo.
+    if (dia !== null && !jogados.has(dia)) dia -= 1;
     let sequencia = 0;
     while (dia !== null && feitos.has(dia)) {
       sequencia++;
       dia--;
     }
     return {
-      jogados: numeros.length,
-      perfeitos: perfeitos,
+      jogados: jogados.size,
+      concluidos: concluidos.length,
       sequencia: sequencia,
       melhorSequencia: melhorSequencia,
       melhorTempo: melhorTempo
@@ -441,40 +616,65 @@
     return ENDERECO + '#treino=' + exercicio.semente + '&nivel=' + exercicio.nivel;
   }
 
-  // Texto para colar no LinkedIn ou no WhatsApp. Os quadrados não são emoji:
-  // são caracteres comuns, que aparecem iguais em qualquer lugar.
-  function textoParaCompartilhar(exercicio, resultado, segundos) {
+  function textoDosErros(erros) {
+    if (!erros) return 'sem erros';
+    return erros === 1 ? '1 erro' : erros + ' erros';
+  }
+
+  /*
+   * Texto para colar no LinkedIn ou no WhatsApp. Mostra o tempo e como foi
+   * cada conferência, sem nenhuma resposta. Os quadrados não são emoji: são
+   * caracteres comuns, que aparecem iguais em qualquer lugar.
+   * partida = { segundos, erros, conferencias }
+   */
+  function textoParaCompartilhar(exercicio, partida) {
     const titulo = exercicio.tipo === 'desafio'
       ? 'Desafio VLSM #' + exercicio.numero + ' · ' + dataBR(exercicio.data)
       : 'Treino de VLSM · nível ' + NIVEIS[exercicio.nivel].nome;
-    return [
+    const conferencias = partida.conferencias || [];
+    const linhas = [
       titulo,
-      resultado.acertos + '/' + resultado.total + ' sub-redes certas em ' + formatarTempo(segundos),
-      resultado.itens.map(function (i) { return i.certo ? '■' : '□'; }).join(''),
-      'Tente também: ' + linkDoExercicio(exercicio)
-    ].join('\n');
+      exercicio.setores.length + ' setores em ' + formatarTempo(partida.segundos) + ' · ' + textoDosErros(partida.erros)
+    ];
+    if (conferencias.length > LINHAS_NO_TEXTO) {
+      linhas.push('(' + conferencias.length + ' conferências; as últimas ' + LINHAS_NO_TEXTO + ':)');
+    }
+    for (const conferencia of conferencias.slice(-LINHAS_NO_TEXTO)) {
+      linhas.push(conferencia.map(function (certo) { return certo ? '■' : '□'; }).join(''));
+    }
+    linhas.push('Tente também: ' + linkDoExercicio(exercicio));
+    return linhas.join('\n');
   }
 
   return {
     VERSAO: VERSAO,
     PRIMEIRO_DIA: PRIMEIRO_DIA,
     ENDERECO: ENDERECO,
+    FUSO: FUSO,
+    PENALIDADE: PENALIDADE,
     NIVEIS: NIVEIS,
+    ERROS: ERROS,
     sorteador: sorteador,
     gerarExercicio: gerarExercicio,
     desafioDoDia: desafioDoDia,
     treino: treino,
     novaSemente: novaSemente,
     resolver: resolver,
+    temSolucao: temSolucao,
     lerResposta: lerResposta,
     corrigir: corrigir,
+    blocosDasRespostas: blocosDasRespostas,
     diaNumero: diaNumero,
     dataISO: dataISO,
+    hoje: hoje,
+    proximaVirada: proximaVirada,
     dataBR: dataBR,
     numeroDoDesafio: numeroDoDesafio,
     formatarTempo: formatarTempo,
+    normalizarRegistro: normalizarRegistro,
     estatisticas: estatisticas,
     linkDoExercicio: linkDoExercicio,
+    textoDosErros: textoDosErros,
     textoParaCompartilhar: textoParaCompartilhar
   };
 });

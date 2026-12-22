@@ -1,4 +1,4 @@
-// Desafio de VLSM: exercícios com semente, correção e histórico.
+// Desafio de VLSM: exercícios com semente, datas de Brasília, correção e histórico.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const VLSM = require('../js/vlsm.js');
@@ -22,7 +22,7 @@ function exercicioFixo() {
 }
 
 function motivos(resultado) {
-  return resultado.itens.map((i) => [i.certo, i.motivo]);
+  return resultado.itens.map((i) => [i.certo, i.erro, i.motivo]);
 }
 
 function ehPrivada(redeBase) {
@@ -30,6 +30,18 @@ function ehPrivada(redeBase) {
   const dentro = (inicio, prefixo) => ip >= VLSM.ipParaNumero(inicio) && ip < VLSM.ipParaNumero(inicio) + VLSM.tamanhoDoBloco(prefixo);
   return dentro('10.0.0.0', 8) || dentro('172.16.0.0', 12) || dentro('192.168.0.0', 16);
 }
+
+function respostasCertas(ex) {
+  const plano = Desafio.resolver(ex);
+  return ex.setores.map((s, i) => {
+    const r = plano.subredes.find((x) => x.ordem === i);
+    return r.rede + '/' + r.prefixo;
+  });
+}
+
+const em = (texto) => Date.parse(texto);
+
+// ---------- geração ----------
 
 test('o desafio #1 não muda: o gerador é o mesmo para todo mundo', () => {
   const ex = Desafio.desafioDoDia('2026-12-22');
@@ -72,136 +84,71 @@ test('todo exercício gerado tem solução e segue as regras do nível', () => {
 
       const plano = Desafio.resolver(ex);
       assert.deepEqual(plano.erros, []);
+      assert.ok(Desafio.temSolucao(ex));
       assert.ok(plano.usados >= plano.total * regras.ocupacao);
       assert.ok(new Set(plano.subredes.map((s) => s.tamanho)).size >= regras.distintos);
     }
   }
 });
 
-test('um ano de desafios do dia, todos com solução e numerados em sequência', () => {
+test('365 dias seguidos de desafio: todos com solução, numerados em sequência e diferentes do dia anterior', () => {
+  let anterior = null;
   for (let i = 0; i < 365; i++) {
     const data = new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10);
     const ex = Desafio.desafioDoDia(data);
     assert.equal(ex.numero, i + 1);
-    assert.deepEqual(Desafio.resolver(ex).erros, []);
+    assert.ok(Desafio.temSolucao(ex), data + ' sem solução');
+    assert.deepEqual(Desafio.corrigir(ex, respostasCertas(ex)).perfeito, true, data);
+    if (anterior) {
+      assert.notDeepEqual([ex.redeBase, ex.setores], [anterior.redeBase, anterior.setores], data + ' repetiu o dia anterior');
+    }
+    anterior = ex;
   }
 });
 
-test('a resposta pela ordem do maior para o menor é a do planejador', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.64/27', '192.168.1.112/30']);
-  assert.equal(r.acertos, 4);
-  assert.equal(r.perfeito, true);
-  assert.deepEqual(motivos(r), [[true, ''], [true, ''], [true, ''], [true, '']]);
-});
+// ---------- datas de Brasília ----------
 
-test('outra distribuição válida também vale', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.192/26', '192.168.1.32/28', '192.168.1.0/27', '192.168.1.48/30']);
-  assert.equal(r.acertos, 4);
-  assert.deepEqual(r.itens.map((i) => i.motivo), [
-    'A ordem do maior para o menor daria 192.168.1.0/26, mas a sua também vale: não sobrepõe nada.',
-    'A ordem do maior para o menor daria 192.168.1.96/28, mas a sua também vale: não sobrepõe nada.',
-    'A ordem do maior para o menor daria 192.168.1.64/27, mas a sua também vale: não sobrepõe nada.',
-    'A ordem do maior para o menor daria 192.168.1.112/30, mas a sua também vale: não sobrepõe nada.'
-  ]);
-});
-
-test('a máscara por extenso também é aceita', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0 255.255.255.192', '192.168.1.96 /28', ' 192.168.1.64/27 ', '192.168.1.112/30']);
-  assert.equal(r.acertos, 4);
-});
-
-test('cada erro vem com o motivo', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.32/26', '192.168.1.96/29', '192.168.1.64/26', '192.168.2.0/30']);
-  assert.equal(r.acertos, 0);
-  assert.deepEqual(motivos(r), [
-    [false, '192.168.1.32 não é o começo de um /26. Os blocos /26 começam a cada 64 endereços, e esse IP fica dentro de 192.168.1.0/26.'],
-    [false, 'Não cabe: um /29 tem 6 endereços utilizáveis e o setor precisa de 10.'],
-    [false, 'Cabe, mas desperdiça: um /27, com 30 utilizáveis, já bastava.'],
-    [false, 'Fica fora da rede base, 192.168.1.0/24.']
-  ]);
-  assert.deepEqual(r.itens.map((i) => i.esperado), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.64/27', '192.168.1.112/30']);
-});
-
-test('fora da rede base pesa mais que o tamanho errado', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['10.0.0.0/24', '192.168.2.96/29', '172.16.0.4/26']);
-  assert.deepEqual(motivos(r).slice(0, 3), [
-    [false, 'Fica fora da rede base, 192.168.1.0/24.'],
-    [false, 'Fica fora da rede base, 192.168.1.0/24.'],
-    [false, 'Fica fora da rede base, 192.168.1.0/24.']
-  ]);
-});
-
-test('respostas em branco ou mal escritas', () => {
-  const ex = exercicioFixo();
-  const casos = [
-    ['', 'Ficou sem resposta.'],
-    ['abc', 'Não entendi. Escreva a rede e o prefixo, como 192.168.1.64/27.'],
-    ['300.1.1.1/24', 'Esse endereço não existe: são quatro números de 0 a 255 separados por ponto.'],
-    ['192.168.1.0/40', 'O prefixo vai de /0 a /32.'],
-    ['192.168.1.0 255.255.0.255', 'A máscara 255.255.0.255 não existe. Use o prefixo, como /27.'],
-    ['192.168.1.0/31', 'Na conta clássica, um /31 fica sem endereço útil depois de rede e broadcast. O menor bloco aqui é o /30.'],
-    ['192.168.0.0/23', 'Um /23 é maior que a rede base inteira, 192.168.1.0/24.']
-  ];
-  for (const [resposta, motivo] of casos) {
-    const item = Desafio.corrigir(ex, [resposta]).itens[0];
-    assert.equal(item.certo, false, resposta);
-    assert.equal(item.motivo, motivo, resposta);
+test('o dia do desafio é o de Brasília, em qualquer fuso do aparelho', () => {
+  const fusoOriginal = process.env.TZ;
+  try {
+    // 22:30 do dia 22 em Brasília é 01:30 do dia 23 em UTC.
+    for (const fuso of ['America/Sao_Paulo', 'Europe/Lisbon', 'Asia/Tokyo', 'America/Manaus', 'Pacific/Kiritimati', 'UTC']) {
+      process.env.TZ = fuso;
+      assert.equal(Desafio.hoje(em('2026-12-23T01:30:00Z')), '2026-12-22', fuso);
+      assert.equal(Desafio.hoje(new Date(em('2026-12-23T01:30:00Z'))), '2026-12-22', fuso);
+    }
+  } finally {
+    if (fusoOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = fusoOriginal;
   }
 });
 
-test('duas respostas no mesmo espaço ficam erradas', () => {
-  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.32/27', '192.168.1.112/30']);
-  assert.equal(r.acertos, 2);
-  assert.deepEqual(motivos(r).slice(0, 3), [
-    [false, 'Sobrepõe a resposta de TI (192.168.1.32/27).'],
-    [true, ''],
-    [false, 'Sobrepõe a resposta de Vendas (192.168.1.0/26).']
-  ]);
+test('virada da meia-noite: 23:59:59 ainda é o desafio do dia, 00:00:00 já é o próximo', () => {
+  assert.equal(Desafio.hoje(em('2026-12-23T02:59:59Z')), '2026-12-22');
+  assert.equal(Desafio.hoje(em('2026-12-23T03:00:00Z')), '2026-12-23');
+  assert.equal(Desafio.hoje(em('2027-01-01T02:59:59Z')), '2026-12-31');
+  assert.equal(Desafio.hoje(em('2027-01-01T03:00:00Z')), '2027-01-01');
+
+  const antes = Desafio.desafioDoDia(Desafio.hoje(em('2026-12-23T02:59:59Z')));
+  const depois = Desafio.desafioDoDia(Desafio.hoje(em('2026-12-23T03:00:00Z')));
+  assert.equal(antes.numero, 1);
+  assert.equal(depois.numero, 2);
+  assert.notDeepEqual(depois.setores, antes.setores);
 });
 
-test('o histórico conta só o desafio feito no próprio dia', () => {
-  const dias = {
-    '2026-12-20': { acertos: 5, total: 5, segundos: 200, jogadoEm: '2026-12-20' },
-    '2026-12-21': { acertos: 3, total: 5, segundos: 150, jogadoEm: '2026-12-21' },
-    '2026-12-22': { acertos: 6, total: 6, segundos: 120, jogadoEm: '2026-12-22' },
-    '2026-12-18': { acertos: 5, total: 5, segundos: 90, jogadoEm: '2026-12-19' }
-  };
-  assert.deepEqual(Desafio.estatisticas(dias, '2026-12-22'), {
-    jogados: 3, perfeitos: 2, sequencia: 3, melhorSequencia: 3, melhorTempo: 120
-  });
-  // Ainda não jogou hoje: a sequência de ontem continua valendo.
-  assert.equal(Desafio.estatisticas(dias, '2026-12-23').sequencia, 3);
-  // Pulou um dia: a sequência zera, a melhor fica.
-  const depois = Desafio.estatisticas(dias, '2026-12-24');
-  assert.equal(depois.sequencia, 0);
-  assert.equal(depois.melhorSequencia, 3);
-  assert.deepEqual(Desafio.estatisticas({}, '2026-12-22'), {
-    jogados: 0, perfeitos: 0, sequencia: 0, melhorSequencia: 0, melhorTempo: null
-  });
+test('mesmo dia, mesmo desafio, de manhã ou de noite', () => {
+  const manha = Desafio.desafioDoDia(Desafio.hoje(em('2026-12-22T09:00:00Z'))); // 06:00 em Brasília
+  const noite = Desafio.desafioDoDia(Desafio.hoje(em('2026-12-23T02:59:00Z'))); // 23:59 em Brasília
+  assert.deepEqual(manha, noite);
 });
 
-test('texto para compartilhar, sem emoji', () => {
-  const ex = Desafio.desafioDoDia('2026-12-22');
-  const plano = Desafio.resolver(ex);
-  const respostas = ex.setores.map((s, i) => {
-    const r = plano.subredes.find((x) => x.ordem === i);
-    return r.rede + '/' + r.prefixo;
-  });
-  respostas[2] = '';
-  const texto = Desafio.textoParaCompartilhar(ex, Desafio.corrigir(ex, respostas), 161);
-  assert.equal(texto, [
-    'Desafio VLSM #1 · 22/12/2026',
-    '5/6 sub-redes certas em 2:41',
-    '■■□■■■',
-    'Tente também: https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22'
-  ].join('\n'));
-  assert.equal(/\p{Extended_Pictographic}/u.test(texto), false);
-
-  const treino = Desafio.treino('k3f9a2', 'dificil');
-  const linhas = Desafio.textoParaCompartilhar(treino, Desafio.corrigir(treino, []), 3725).split('\n');
-  assert.equal(linhas[0], 'Treino de VLSM · nível difícil');
-  assert.equal(linhas[1], '0/' + treino.setores.length + ' sub-redes certas em 1:02:05');
-  assert.equal(linhas[3], 'Tente também: https://peclat.github.io/planejador-vlsm/#treino=k3f9a2&nivel=dificil');
+test('a contagem regressiva vai até a próxima meia-noite de Brasília', () => {
+  const virada = (texto) => new Date(Desafio.proximaVirada(em(texto))).toISOString();
+  assert.equal(virada('2026-12-22T15:00:00Z'), '2026-12-23T03:00:00.000Z');
+  assert.equal(virada('2026-12-23T02:59:59.500Z'), '2026-12-23T03:00:00.000Z');
+  assert.equal(virada('2026-12-23T03:00:00Z'), '2026-12-24T03:00:00.000Z');
+  assert.equal(virada('2026-12-31T20:00:00Z'), '2027-01-01T03:00:00.000Z');
+  assert.equal(virada('2027-02-28T12:00:00Z'), '2027-03-01T03:00:00.000Z');
 });
 
 test('datas e tempo', () => {
@@ -214,6 +161,219 @@ test('datas e tempo', () => {
   assert.equal(Desafio.formatarTempo(0), '0:00');
   assert.equal(Desafio.formatarTempo(61), '1:01');
   assert.equal(Desafio.formatarTempo(3725), '1:02:05');
+});
+
+// ---------- correção ----------
+
+test('a resposta pela ordem do maior para o menor está certa', () => {
+  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.64/27', '192.168.1.112/30']);
+  assert.equal(r.acertos, 4);
+  assert.equal(r.perfeito, true);
+  assert.equal(r.outraOrdem, false);
+  assert.deepEqual(motivos(r), [[true, null, ''], [true, null, ''], [true, null, ''], [true, null, '']]);
+});
+
+test('qualquer divisão válida também vale, em qualquer ordem', () => {
+  const ex = exercicioFixo();
+  const validas = [
+    ['192.168.1.192/26', '192.168.1.32/28', '192.168.1.0/27', '192.168.1.48/30'],
+    ['192.168.1.64/26', '192.168.1.240/28', '192.168.1.128/27', '192.168.1.4/30'],
+    ['192.168.1.128/26', '192.168.1.16/28', '192.168.1.32/27', '192.168.1.252/30']
+  ];
+  for (const respostas of validas) {
+    const r = Desafio.corrigir(ex, respostas);
+    assert.equal(r.perfeito, true, respostas.join(' '));
+    assert.equal(r.outraOrdem, true);
+    assert.deepEqual(r.itens.map((i) => i.motivo), ['', '', '', '']);
+  }
+});
+
+test('a máscara por extenso também é aceita', () => {
+  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0 255.255.255.192', '192.168.1.96 /28', ' 192.168.1.64/27 ', '192.168.1.112/30']);
+  assert.equal(r.acertos, 4);
+});
+
+test('cada erro vem com o tipo e o motivo, sem dar a resposta', () => {
+  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.32/26', '192.168.1.96/29', '192.168.1.64/26', '192.168.2.0/30']);
+  assert.equal(r.acertos, 0);
+  assert.deepEqual(motivos(r), [
+    [false, 'invalido', '192.168.1.32 não é o começo de um /26. Os blocos /26 começam a cada 64 endereços.'],
+    [false, 'pequeno', 'Não cabe: um /29 tem 6 endereços utilizáveis e o setor precisa de 10.'],
+    [false, 'grande', 'Um /26 tem 62 endereços utilizáveis, e 20 hosts cabem num bloco menor.'],
+    [false, 'fora', 'Fica fora da rede base, 192.168.1.0/24.']
+  ]);
+  assert.deepEqual(r.itens.map((i) => i.esperado), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.64/27', '192.168.1.112/30']);
+  assert.deepEqual(Object.keys(Desafio.ERROS).sort(), ['fora', 'grande', 'invalido', 'pequeno', 'sobrepoe', 'vazio']);
+  assert.equal(Desafio.ERROS.pequeno, 'Bloco pequeno demais');
+  assert.equal(Desafio.ERROS.grande, 'Bloco maior que o necessário');
+  assert.equal(Desafio.ERROS.sobrepoe, 'Sobrepõe outro setor');
+  assert.equal(Desafio.ERROS.fora, 'Fora da rede base');
+  assert.equal(Desafio.ERROS.invalido, 'Endereço de rede inválido');
+});
+
+test('o motivo nunca traz a resposta esperada', () => {
+  for (let i = 0; i < 150; i++) {
+    const ex = Desafio.treino('motivo' + i, ['facil', 'medio', 'dificil'][i % 3]);
+    const certas = respostasCertas(ex);
+    // Três jeitos de errar cada setor: bloco maior, desalinhado e menor.
+    const variacoes = [
+      certas.map((c) => { const [ip, p] = c.split('/'); return ip + '/' + (Number(p) - 1); }),
+      certas.map((c) => { const [ip, p] = c.split('/'); return VLSM.numeroParaIp(VLSM.ipParaNumero(ip) + 1) + '/' + p; }),
+      certas.map((c) => { const [ip, p] = c.split('/'); return ip + '/' + Math.min(Number(p) + 1, 32); })
+    ];
+    for (const respostas of variacoes) {
+      for (const item of Desafio.corrigir(ex, respostas).itens) {
+        if (item.certo) continue;
+        assert.equal(item.motivo.includes(item.esperado), false, item.motivo);
+      }
+    }
+  }
+});
+
+test('fora da rede base pesa mais que o tamanho errado', () => {
+  const r = Desafio.corrigir(exercicioFixo(), ['10.0.0.0/24', '192.168.2.96/29', '172.16.0.4/26']);
+  assert.deepEqual(motivos(r).slice(0, 3), [
+    [false, 'fora', 'Fica fora da rede base, 192.168.1.0/24.'],
+    [false, 'fora', 'Fica fora da rede base, 192.168.1.0/24.'],
+    [false, 'fora', 'Fica fora da rede base, 192.168.1.0/24.']
+  ]);
+});
+
+test('respostas em branco ou mal escritas', () => {
+  const ex = exercicioFixo();
+  const casos = [
+    ['', 'vazio', 'Ficou sem resposta.'],
+    ['abc', 'invalido', 'Não entendi. Escreva a rede e o prefixo, como 192.168.1.64/27.'],
+    ['300.1.1.1/24', 'invalido', 'Esse endereço não existe: são quatro números de 0 a 255 separados por ponto.'],
+    ['192.168.1.0/40', 'invalido', 'O prefixo vai de /0 a /32.'],
+    ['192.168.1.0 255.255.0.255', 'invalido', 'A máscara 255.255.0.255 não existe. Use o prefixo, como /27.'],
+    ['192.168.1.0/31', 'pequeno', 'Na conta clássica, um /31 fica sem endereço útil depois de rede e broadcast. O menor bloco aqui é o /30.'],
+    ['192.168.0.0/23', 'fora', 'Um /23 é maior que a rede base inteira, 192.168.1.0/24.']
+  ];
+  for (const [resposta, erro, motivo] of casos) {
+    const item = Desafio.corrigir(ex, [resposta]).itens[0];
+    assert.equal(item.certo, false, resposta);
+    assert.equal(item.erro, erro, resposta);
+    assert.equal(item.motivo, motivo, resposta);
+  }
+});
+
+test('duas respostas no mesmo espaço ficam erradas', () => {
+  const r = Desafio.corrigir(exercicioFixo(), ['192.168.1.0/26', '192.168.1.96/28', '192.168.1.32/27', '192.168.1.112/30']);
+  assert.equal(r.acertos, 2);
+  assert.deepEqual(motivos(r).slice(0, 3), [
+    [false, 'sobrepoe', 'Invade o bloco de TI (192.168.1.32/27).'],
+    [true, null, ''],
+    [false, 'sobrepoe', 'Invade o bloco de Vendas (192.168.1.0/26).']
+  ]);
+});
+
+// ---------- barra das respostas ----------
+
+test('a barra mostra onde cada resposta cai na rede base', () => {
+  const b = Desafio.blocosDasRespostas(exercicioFixo(), ['192.168.1.0/26', '', '192.168.1.32/27', '10.0.0.0/30']);
+  assert.deepEqual(b.blocos.map((x) => [x.indice, x.inicio, x.largura, x.sobreposto]), [
+    [0, 0, 0.25, true],
+    [2, 0.125, 0.125, true]
+  ]);
+  assert.equal(b.ocupados, 64);
+  assert.equal(b.total, 256);
+  assert.equal(b.primeiro, '192.168.1.0');
+  assert.equal(b.ultimo, '192.168.1.255');
+
+  // Desalinhado aparece onde foi digitado; maior que a base é cortado nela.
+  const c = Desafio.blocosDasRespostas(exercicioFixo(), ['192.168.1.70/27', 'abc', '192.168.0.0/23']);
+  assert.deepEqual(c.blocos.map((x) => [x.indice, x.inicio, x.largura]), [[0, 70 / 256, 32 / 256], [2, 0, 1]]);
+  assert.equal(c.ocupados, 256);
+});
+
+// ---------- histórico e compartilhamento ----------
+
+test('o histórico conta só o desafio feito no próprio dia, e a sequência só os concluídos', () => {
+  const dias = {
+    '2026-12-20': { v: 2, concluido: true, segundos: 200, erros: 1, jogadoEm: '2026-12-20' },
+    '2026-12-21': { v: 2, concluido: true, segundos: 150, erros: 0, jogadoEm: '2026-12-21' },
+    '2026-12-22': { v: 2, concluido: true, segundos: 120, erros: 2, jogadoEm: '2026-12-22' },
+    // Desafio antigo aberto por link em outro dia: não conta.
+    '2026-12-18': { v: 2, concluido: true, segundos: 90, erros: 0, jogadoEm: '2026-12-19' }
+  };
+  assert.deepEqual(Desafio.estatisticas(dias, '2026-12-22'), {
+    jogados: 3, concluidos: 3, sequencia: 3, melhorSequencia: 3, melhorTempo: 120
+  });
+  // Ainda não jogou hoje: a sequência de ontem continua valendo.
+  assert.equal(Desafio.estatisticas(dias, '2026-12-23').sequencia, 3);
+  // Pulou um dia: a sequência zera, a melhor fica.
+  const depois = Desafio.estatisticas(dias, '2026-12-24');
+  assert.equal(depois.sequencia, 0);
+  assert.equal(depois.melhorSequencia, 3);
+  // Desistiu hoje: a sequência zera.
+  const desistiu = Object.assign({}, dias, {
+    '2026-12-23': { v: 2, concluido: false, desistiu: true, segundos: 400, erros: 5, jogadoEm: '2026-12-23' }
+  });
+  assert.deepEqual(Desafio.estatisticas(desistiu, '2026-12-23'), {
+    jogados: 4, concluidos: 3, sequencia: 0, melhorSequencia: 3, melhorTempo: 120
+  });
+  assert.deepEqual(Desafio.estatisticas({}, '2026-12-22'), {
+    jogados: 0, concluidos: 0, sequencia: 0, melhorSequencia: 0, melhorTempo: null
+  });
+});
+
+test('registro antigo, de uma conferência só, continua abrindo', () => {
+  const ex = Desafio.desafioDoDia('2026-12-22');
+  const certas = respostasCertas(ex);
+  const tudoCerto = Desafio.normalizarRegistro({ acertos: 6, total: 6, segundos: 95, jogadoEm: '2026-12-22', respostas: certas }, ex);
+  assert.equal(tudoCerto.v, 2);
+  assert.equal(tudoCerto.concluido, true);
+  assert.equal(tudoCerto.erros, 0);
+  assert.deepEqual(tudoCerto.conferencias, [[true, true, true, true, true, true]]);
+
+  const comErro = certas.slice();
+  comErro[0] = '';
+  const parcial = Desafio.normalizarRegistro({ acertos: 5, total: 6, segundos: 80, jogadoEm: '2026-12-22', respostas: comErro }, ex);
+  assert.equal(parcial.concluido, false);
+  assert.equal(parcial.acertos, 5);
+  assert.equal(Desafio.estatisticas({ '2026-12-22': { acertos: 5, total: 6, segundos: 80, jogadoEm: '2026-12-22' } }, '2026-12-22').concluidos, 0);
+});
+
+test('texto para compartilhar: tempo, erros e conferências, sem respostas e sem emoji', () => {
+  const ex = Desafio.desafioDoDia('2026-12-22');
+  const partida = {
+    segundos: 192,
+    erros: 2,
+    conferencias: [
+      [false, true, true, false, true, true],
+      [true, true, true, false, true, true],
+      [true, true, true, true, true, true]
+    ]
+  };
+  const texto = Desafio.textoParaCompartilhar(ex, partida);
+  assert.equal(texto, [
+    'Desafio VLSM #1 · 22/12/2026',
+    '6 setores em 3:12 · 2 erros',
+    '□■■□■■',
+    '■■■□■■',
+    '■■■■■■',
+    'Tente também: https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22'
+  ].join('\n'));
+  for (const resposta of respostasCertas(ex)) assert.equal(texto.includes(resposta), false);
+  assert.equal(texto.includes(ex.redeBase), false);
+  assert.equal(/\p{Extended_Pictographic}/u.test(texto), false);
+
+  const treino = Desafio.treino('k3f9a2', 'dificil');
+  const linhas = Desafio.textoParaCompartilhar(treino, {
+    segundos: 3725, erros: 0, conferencias: [treino.setores.map(() => true)]
+  }).split('\n');
+  assert.equal(linhas[0], 'Treino de VLSM · nível difícil');
+  assert.equal(linhas[1], treino.setores.length + ' setores em 1:02:05 · sem erros');
+  assert.equal(linhas[3], 'Tente também: https://peclat.github.io/planejador-vlsm/#treino=k3f9a2&nivel=dificil');
+
+  // Muitas conferências: o texto mostra só as últimas 8.
+  const muitas = Array.from({ length: 12 }, (_, i) => [i === 11, true]);
+  const longo = Desafio.textoParaCompartilhar(exercicioFixo(), { segundos: 60, erros: 11, conferencias: muitas }).split('\n');
+  assert.equal(longo[2], '(12 conferências; as últimas 8:)');
+  assert.equal(longo.length, 2 + 1 + 8 + 1);
+  assert.equal(longo[10], '■■');
+  assert.equal(Desafio.textoDosErros(1), '1 erro');
 });
 
 test('semente nova só com letras e números', () => {

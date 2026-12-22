@@ -1,12 +1,13 @@
 /*
  * Página do planejador: lê o formulário, chama o cálculo (vlsm.js) e o
  * gerador de comandos (comandos.js) e desenha o resultado, com a conta
- * passo a passo (explicacao.js). Também troca entre o planejador e o
- * desafio do dia (tela-desafio.js).
+ * passo a passo (explicacao.js). Também troca entre o desafio do dia
+ * (tela-desafio.js), que é a página inicial, e o planejador.
  *
  * Depois da primeira edição, o plano também vai para o endereço da página
  * (depois do #), então dá para compartilhar um plano mandando o link.
- * O desafio usa #desafio e #treino no mesmo lugar.
+ * O planejador sem plano fica em #planejador; o desafio usa #desafio e
+ * #treino no mesmo lugar.
  */
 (function () {
   'use strict';
@@ -16,9 +17,13 @@
   const EXEMPLO = globalThis.EXEMPLO;
   const Explicacao = globalThis.Explicacao;
   const TelaDesafio = globalThis.TelaDesafio;
+  const TelaTutorial = globalThis.TelaTutorial;
+  const Ajuda = globalThis.Ajuda;
+  const Balao = globalThis.Balao;
 
   const $ = (seletor) => document.querySelector(seletor);
-  const TITULO = document.title;
+  const TITULO_DESAFIO = 'Desafio de VLSM do dia';
+  const TITULO_PLANEJADOR = 'Planejador de VLSM: calculadora de sub-redes com comandos Cisco';
 
   const el = {
     vistaPlanejador: $('#vista-planejador'),
@@ -68,8 +73,11 @@
     dicaDhcp: $('#dica-dhcp'),
     mensagensComandos: $('#mensagens-comandos'),
     dicaColar: $('#dica-colar'),
+    explicarComandos: $('#explicar-comandos'),
     blocos: $('#blocos-comandos')
   };
+
+  const CHAVE_EXPLICAR = 'planejador-vlsm:explicar-comandos';
 
   const VAZIO = {
     redeBase: '',
@@ -322,10 +330,12 @@
     }
   }
 
+  // Sem plano no endereço, o planejador continua aberto: sem o #planejador,
+  // recarregar a página levaria para o desafio, que é a página inicial.
   function limparEndereco() {
-    if (!location.hash) return;
+    if (location.hash === '#planejador') return;
     try {
-      history.replaceState(null, '', enderecoSemHash());
+      history.replaceState(null, '', enderecoSemHash() + '#planejador');
     } catch (erro) {
       // idem
     }
@@ -460,6 +470,7 @@
       const temLink = plano.subredes.some((s) => s.link);
       el.resumo.append(' Cada setor conta um endereço a mais para o gateway' + (temLink ? ', menos os links ponto a ponto.' : '.'));
     }
+    el.resumo.append(' ', Balao.botao('resumo', 'endereços em uso e livres'));
   }
 
   function descrever(s) {
@@ -571,12 +582,15 @@
     for (const local of cores.legenda) item('', local.cor, local.rotulo);
     item('amostra-sobra', cores.primeira.cor, 'Parte apagada: sobra dentro do bloco');
     if (plano.livre > 0) item('amostra-livre', null, 'Livre');
+    const ajuda = criar('li', 'legenda-ajuda');
+    ajuda.append('Como ler a barra', Balao.botao('barra', 'como ler a barra'));
+    el.legenda.append(ajuda);
   }
 
   function desenharLivres(plano) {
     el.livres.textContent = '';
     if (!plano.livres.length) {
-      el.livres.textContent = 'O bloco foi usado por inteiro.';
+      el.livres.append('O bloco foi usado por inteiro. ', Balao.botao('livres', 'espaço livre'));
       return;
     }
     const limite = 10;
@@ -587,7 +601,7 @@
       el.livres.append(criar('code', '', b.rede + '/' + b.prefixo));
     });
     if (plano.livres.length > limite) el.livres.append(' e mais ' + (plano.livres.length - limite) + ' blocos');
-    el.livres.append('.');
+    el.livres.append('. ', Balao.botao('livres', 'livre para crescer'));
   }
 
   function celula(texto, classe) {
@@ -674,7 +688,8 @@
     let host = '';
     let contados = 0;
     for (const c of valor.bits) {
-      if (contados < prefixo) rede += c;
+      // O ponto entre um octeto de rede e um de host fica com a rede.
+      if (contados < prefixo || (c === '.' && contados === prefixo)) rede += c;
       else host += c;
       if (c !== '.') contados++;
     }
@@ -781,13 +796,23 @@
     });
     legenda.append(criar('span', '', titulo), botao);
 
-    const pre = criar('pre');
+    const pre = criar('pre', 'codigo-inteiro');
     const codigo = criar('code');
     for (const linha of texto.split('\n')) {
       codigo.append(criar('span', linha === '!' ? 'sep' : '', linha + '\n'));
     }
     pre.append(codigo);
-    figura.append(legenda, pre);
+
+    // A mesma configuração em partes, cada uma com o que ela faz. Aparece com "Explicar cada parte".
+    const partes = criar('ol', 'partes');
+    for (const parte of Comandos.explicarBloco(texto)) {
+      const li = criar('li', 'parte');
+      const trecho = criar('pre', 'parte-codigo');
+      trecho.append(criar('code', '', parte.linhas.join('\n')));
+      li.append(trecho, criar('p', 'parte-texto', parte.texto));
+      partes.append(li);
+    }
+    figura.append(legenda, pre, partes);
     return figura;
   }
 
@@ -910,6 +935,7 @@
 
   function atualizar() {
     clearTimeout(espera);
+    Balao.fechar(false);
     // Os locais vêm antes, para o seletor do DHCP central já ter as opções certas.
     atualizarLocais(lerSetores());
     const estado = lerEstado();
@@ -948,6 +974,7 @@
     desenharResumo(plano);
     const comparacao = Explicacao.textoDaComparacao(Explicacao.comparacao(plano));
     el.comparacao.textContent = comparacao;
+    if (comparacao) el.comparacao.append(' ', Balao.botao('comparacao', 'comparação sem VLSM'));
     el.comparacao.hidden = !comparacao;
     desenharBarra(plano, cores);
     desenharLegenda(plano, cores);
@@ -963,11 +990,14 @@
 
   // ---------- planejador e desafio ----------
 
+  // A página abre no desafio do dia. O planejador fica em #planejador e nos
+  // links de plano (#rede=...), que continuam abrindo como antes.
   function lerRota() {
     const p = new URLSearchParams(location.hash.replace(/^#/, ''));
     if (p.has('desafio')) return { vista: 'desafio', tipo: 'desafio', data: p.get('desafio') };
     if (p.has('treino')) return { vista: 'desafio', tipo: 'treino', semente: p.get('treino'), nivel: p.get('nivel') };
-    return { vista: 'planejador' };
+    if (p.has('planejador') || p.has('rede') || p.has('s')) return { vista: 'planejador' };
+    return { vista: 'desafio', tipo: 'desafio', data: '' };
   }
 
   function mostrarVista(nome) {
@@ -984,7 +1014,7 @@
       TelaDesafio.sair();
       TelaDesafio.desenharFaixa();
     }
-    document.title = desafio ? 'Desafio de VLSM do dia' : TITULO;
+    document.title = desafio ? TITULO_DESAFIO : TITULO_PLANEJADOR;
   }
 
   function rotear() {
@@ -1022,7 +1052,42 @@
 
   function aoEditar() {
     editado = true;
+    TelaTutorial.esquecer();
     agendar();
+  }
+
+  // ---------- tutorial e ajudas ----------
+
+  // "Preencher com exemplo" do tutorial: devolve a função que desfaz.
+  function preencherComExemplo() {
+    const antes = { estado: lerEstado(), nota: !el.notaExemplo.hidden, editado: editado };
+    aplicarEstado(Explicacao.exemploDoTutorial());
+    el.notaExemplo.hidden = true;
+    editado = true;
+    atualizar();
+    return function () {
+      aplicarEstado(antes.estado);
+      el.notaExemplo.hidden = !antes.nota;
+      editado = antes.editado;
+      if (!editado) limparEndereco();
+      atualizar();
+    };
+  }
+
+  function verPassosDoPlano() {
+    if (!ultimoPlano) return;
+    abrirPassos(0);
+    el.painelPlano.scrollIntoView({ block: 'start' });
+    el.passoProximo.focus({ preventScroll: true });
+  }
+
+  function textoDaAjuda(chave) {
+    return Ajuda.campo(chave) || Ajuda.resultado(chave, ultimoPlano);
+  }
+
+  function explicarComandos(ligado) {
+    el.blocos.classList.toggle('explicando', ligado);
+    el.explicarComandos.setAttribute('aria-pressed', String(ligado));
   }
 
   // ---------- eventos ----------
@@ -1037,6 +1102,7 @@
     el.lista.addEventListener('click', function (evento) {
       const botao = evento.target.closest('.remover');
       if (!botao) return;
+      TelaTutorial.esquecer();
       const linha = botao.closest('.linha-setor');
       if (el.lista.children.length > 1) {
         const vizinha = linha.nextElementSibling || linha.previousElementSibling;
@@ -1057,6 +1123,7 @@
     });
 
     el.exemplo.addEventListener('click', function () {
+      TelaTutorial.esquecer();
       aplicarEstado(EXEMPLO);
       el.notaExemplo.hidden = false;
       editado = false;
@@ -1065,6 +1132,7 @@
     });
 
     el.limpar.addEventListener('click', function () {
+      TelaTutorial.esquecer();
       aplicarEstado(VAZIO);
       el.notaExemplo.hidden = true;
       editado = false;
@@ -1094,6 +1162,17 @@
     });
     el.copiarLink.addEventListener('click', function () {
       copiar(enderecoSemHash() + '#' + parametrosDoEstado(lerEstado()), el.copiarLink);
+    });
+
+    el.explicarComandos.addEventListener('click', function () {
+      const ligado = el.explicarComandos.getAttribute('aria-pressed') !== 'true';
+      explicarComandos(ligado);
+      try {
+        if (ligado) localStorage.setItem(CHAVE_EXPLICAR, '1');
+        else localStorage.removeItem(CHAVE_EXPLICAR);
+      } catch (erro) {
+        // Sem localStorage, a escolha vale só até recarregar.
+      }
     });
 
     el.barra.addEventListener('pointerover', function (evento) {
@@ -1162,9 +1241,13 @@
       irParaPasso(Number(linha.dataset.indice) + 1);
     });
 
-    // Abas
+    // Abas: clicar na aba que já está aberta não faz nada.
     el.abaPlanejador.addEventListener('click', function (evento) {
       if (!el.vistaPlanejador.hidden) evento.preventDefault();
+    });
+    el.abaDesafio.addEventListener('click', function (evento) {
+      const rota = lerRota();
+      if (!el.vistaDesafio.hidden && rota.tipo === 'desafio' && !rota.data) evento.preventDefault();
     });
 
     window.addEventListener('hashchange', function () {
@@ -1186,6 +1269,13 @@
 
   function iniciar() {
     TelaDesafio.iniciar({ faixa: el.faixa, abrirNoPlanejador: abrirNoPlanejador, copiar: copiar });
+    TelaTutorial.iniciar({ preencher: preencherComExemplo, verPassos: verPassosDoPlano });
+    Balao.iniciar(textoDaAjuda);
+    try {
+      explicarComandos(localStorage.getItem(CHAVE_EXPLICAR) === '1');
+    } catch (erro) {
+      explicarComandos(false);
+    }
     ligarEventos();
     const doEndereco = lerDoEndereco();
     if (doEndereco) {
