@@ -1,0 +1,10 @@
+# Notas locais do editor, fora do repositório
+CLAUDE.md
+.claude/
+
+# Node e sistema
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini

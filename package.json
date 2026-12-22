@@ -1,0 +1,14 @@
+{
+  "name": "planejador-vlsm",
+  "version": "1.0.0",
+  "description": "Planejador de VLSM em português que gera os comandos Cisco de VLANs, subinterfaces e DHCP.",
+  "private": true,
+  "license": "MIT",
+  "author": "Peclat",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
