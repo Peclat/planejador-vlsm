@@ -27,6 +27,7 @@
   --certo: #0b7a50;
   --aviso: #fbb315;
   --realce-linha: rgba(37, 125, 224, 0.08);
+  --solucao-feito: color-mix(in srgb, var(--serie-1) 34%, var(--pagina));
 
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
@@ -53,6 +54,7 @@
     --outros: #9c9c9c;
     --rotulo-outros: #0b0b0b;
     --realce-linha: rgba(51, 140, 237, 0.14);
+    --solucao-feito: color-mix(in srgb, var(--serie-1) 50%, var(--pagina));
     --erro-texto: #ff6b6b;
     --certo: #3ccf91;
   }
@@ -365,7 +367,7 @@ fieldset {
 
 .linha-setor {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 5.5rem 6rem 3.5rem 2.25rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 5.5rem 6rem 4.5rem 3.5rem 2.25rem;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
@@ -402,6 +404,35 @@ fieldset {
   align-items: center;
   height: 36px;
   cursor: pointer;
+}
+
+/* Bloco de cada setor, que aparece enquanto a pessoa digita os hosts */
+.celula-bloco {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 36px;
+}
+
+.ajuda.chip-bloco {
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--destaque);
+  background: color-mix(in srgb, var(--destaque) 10%, var(--superficie));
+  border: 1px solid color-mix(in srgb, var(--destaque) 40%, var(--superficie));
+  border-radius: 999px;
+}
+
+.ajuda.chip-bloco:hover,
+.ajuda.chip-bloco[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--destaque) 20%, var(--superficie));
+  border-color: var(--destaque);
 }
 
 .remover {
@@ -1515,8 +1546,13 @@ fieldset {
 
 /* Na barra e na tabela, o que o passo ainda não distribuiu fica apagado. */
 
-.barra.em-passos .bloco {
+.barra .bloco,
+#tabela tbody tr {
   cursor: pointer;
+}
+
+.dica-clique {
+  margin: 8px 0 0;
 }
 
 .barra.em-passos .bloco.pendente {
@@ -1530,10 +1566,6 @@ fieldset {
 
 .barra.em-passos .bloco.atual {
   box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--tinta);
-}
-
-.tabela tbody.em-passos tr {
-  cursor: pointer;
 }
 
 .tabela tbody.em-passos tr.pendente td {
@@ -2047,12 +2079,62 @@ fieldset {
   color: var(--tinta-2);
 }
 
-.previa {
-  margin: 14px 0 12px;
+/* Compartilhar: a imagem do resultado ao lado dos botões e do texto */
+
+.compartilhar-area {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 16px 24px;
+  align-items: start;
+  margin: 16px 0 14px;
+  padding: 16px;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
 }
 
-.previa .dica {
-  margin: 0 0 4px;
+.cartao-previa {
+  margin: 0;
+}
+
+.cartao-previa img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+}
+
+.compartilhar-titulo {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.compartilhar-dica {
+  max-width: 54ch;
+  margin: 4px 0 12px;
+}
+
+.acoes.compartilhar {
+  margin: 0;
+}
+
+.nota-compartilhar {
+  max-width: 60ch;
+  margin: 10px 0 0;
+  color: var(--tinta);
+}
+
+.nota-compartilhar:empty {
+  display: none;
+}
+
+.compartilhar-lado .previa-texto {
+  margin-top: 12px;
+}
+
+.final-acoes {
+  margin-top: 4px;
 }
 
 .previa-texto {
@@ -2068,9 +2150,247 @@ fieldset {
   border-radius: 6px;
 }
 
-.nota-linkedin,
 .proximo-desafio {
   margin: 10px 0 0;
+}
+
+/* A conta passo a passo, na aba do desafio, logo abaixo da tabela */
+
+.solucao {
+  margin: 18px 0 0;
+  padding: 16px 18px 18px;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+}
+
+.solucao-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.solucao-topo h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.solucao-topo .dica {
+  margin: 2px 0 0;
+}
+
+.solucao-topo h3:focus:not(:focus-visible),
+.solucao-titulo-passo:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.solucao-passo {
+  min-height: 12.5rem;
+}
+
+.solucao-titulo-passo {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.solucao-texto {
+  max-width: 75ch;
+  margin: 0 0 8px;
+}
+
+.solucao-ordem {
+  margin: 0;
+  padding-left: 24px;
+  columns: 2 14rem;
+  column-gap: 32px;
+  font-size: 0.875rem;
+}
+
+.solucao-ordem li {
+  margin: 1px 0;
+  break-inside: avoid;
+}
+
+.solucao-linhas {
+  max-width: 82ch;
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+
+.solucao-linhas li + li {
+  margin-top: 3px;
+}
+
+.solucao-sua {
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--linha-forte);
+  border-radius: 6px;
+}
+
+.solucao-sua.certa {
+  border-left-color: var(--certo);
+}
+
+.solucao-sua.errada {
+  border-left-color: var(--erro);
+}
+
+.solucao-sua-rotulo {
+  font-weight: 600;
+}
+
+.solucao-mapa {
+  margin: 16px 0 0;
+}
+
+.solucao-barra {
+  position: relative;
+  height: 34px;
+  overflow: hidden;
+  background: var(--livre);
+  border-radius: 6px;
+}
+
+/* Os blocos já distribuídos ficam claros; o do passo, forte e com contorno. */
+.solucao-bloco {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  min-width: 3px;
+  overflow: hidden;
+  background: var(--solucao-feito);
+  border-right: 2px solid var(--pagina);
+  border-radius: 4px;
+  container-type: inline-size;
+}
+
+.solucao-bloco.atual,
+.solucao-barra.completa .solucao-bloco {
+  background: var(--serie-1);
+}
+
+.solucao-bloco.atual {
+  box-shadow: inset 0 0 0 2px var(--tinta);
+}
+
+.solucao-bloco.entra {
+  animation: preencher 0.35s ease-out both;
+}
+
+@keyframes preencher {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+.solucao-rotulo {
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--tinta);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.solucao-bloco.atual .solucao-rotulo,
+.solucao-barra.completa .solucao-rotulo {
+  color: #ffffff;
+}
+
+@container (max-width: 40px) {
+  .solucao-rotulo {
+    display: none;
+  }
+}
+
+.solucao-regua {
+  position: relative;
+  height: 1.25rem;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.solucao-regua span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.solucao-regua span.inicio {
+  transform: none;
+}
+
+.solucao-regua span.fim {
+  transform: translateX(-100%);
+}
+
+.solucao-dica-regua {
+  margin: 2px 0 0;
+}
+
+.solucao-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* A conta de um setor em pedaços: 50 hosts, + 2 = 52 endereços, bloco de 64... */
+
+.cadeia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+/* A seta vai junto com o pedaço: quando a linha quebra, ela abre a linha de baixo. */
+.cadeia li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cadeia li + li::before {
+  content: "→";
+  content: "→" / "";
+  font-family: var(--sans);
+  color: var(--tinta-2);
+}
+
+.cadeia span {
+  padding: 2px 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--superficie);
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+}
+
+.cadeia li:last-child span {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  border-color: var(--tinta-2);
 }
 
 .proximo-desafio {
@@ -2343,11 +2663,11 @@ fieldset {
   }
 
   .linha-setor {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4.25rem 2.25rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 3.25rem 4rem;
     grid-template-areas:
       "nome nome nome remover"
       "local local local local"
-      "vlan hosts dhcp dhcp";
+      "vlan hosts bloco dhcp";
     align-items: end;
     margin-bottom: 0;
     padding: 12px 0;
@@ -2358,8 +2678,15 @@ fieldset {
   .celula-local { grid-area: local; }
   .celula-vlan { grid-area: vlan; }
   .celula-hosts { grid-area: hosts; }
+  .celula-bloco { grid-area: bloco; justify-content: flex-end; min-height: 0; }
   .celula-dhcp { grid-area: dhcp; justify-content: flex-start; gap: 6px; }
-  .remover { grid-area: remover; }
+  .remover { grid-area: remover; justify-self: end; }
+
+  .ajuda.chip-bloco {
+    height: 30px;
+    margin-bottom: 3px;
+    padding: 0 8px;
+  }
 
   .rotulo-celula {
     position: static;
@@ -2481,6 +2808,59 @@ fieldset {
   .regras-caixa {
     padding: 14px 16px 18px;
   }
+
+  /* No celular, a imagem fica pequena ao lado dos botões, que vêm um embaixo do outro. */
+  .compartilhar-area {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-areas:
+      "titulo titulo"
+      "dica dica"
+      "imagem botoes"
+      "nota nota"
+      "texto texto";
+    gap: 10px 12px;
+    padding: 12px;
+  }
+
+  .compartilhar-lado {
+    display: contents;
+  }
+
+  .compartilhar-titulo { grid-area: titulo; }
+  .compartilhar-dica { grid-area: dica; margin: -4px 0 0; }
+  .cartao-previa { grid-area: imagem; }
+  .nota-compartilhar { grid-area: nota; margin: 0; }
+  .compartilhar-lado .previa-texto { grid-area: texto; margin: 0; }
+
+  .acoes.compartilhar {
+    grid-area: botoes;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .acoes.compartilhar .botao {
+    text-align: center;
+  }
+
+  .solucao {
+    margin-right: -4px;
+    margin-left: -4px;
+    padding: 12px;
+  }
+
+  .solucao-ordem {
+    columns: 1;
+  }
+
+  .solucao-controles .botao-texto {
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .cadeia {
+    font-size: 0.8125rem;
+  }
 }
 
 @media (max-width: 360px) {
@@ -2494,9 +2874,14 @@ fieldset {
   .amostra,
   .ponto,
   .mapa-bloco,
-  .exemplo-bloco {
+  .exemplo-bloco,
+  .solucao-bloco {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
+  }
+
+  .solucao-bloco.atual {
+    border-width: 3px;
   }
 
   .bits-host {
@@ -2508,7 +2893,8 @@ fieldset {
   .penalidade.animar,
   .correcao.nova,
   .desafio-resultado.aparece,
-  .regras[open] {
+  .regras[open],
+  .solucao-bloco.entra {
     animation: none;
   }
 
@@ -2529,7 +2915,12 @@ fieldset {
   .desafio-acoes,
   .ajuda,
   .tutorial,
-  .comandos-topo {
+  .comandos-topo,
+  .solucao-controles,
+  .solucao-topo .botao,
+  .tutorial-navegacao,
+  .compartilhar-area,
+  .dica-clique {
     display: none;
   }
 }

@@ -16,7 +16,8 @@ Eu digito a rede base, como `192.168.10.0/24`, e os setores com a quantidade de 
 - monta a tabela com rede, máscara, gateway, faixa utilizável, broadcast e a sobra de cada setor;
 - desenha uma barra com o espaço que cada setor ocupa no bloco e o que ficou livre, e lista os blocos livres em CIDR para crescer depois;
 - compara com a divisão sem VLSM, em que todas as redes teriam o tamanho da maior. No exemplo abaixo, seriam 576 endereços num /24 que só tem 256;
-- mostra a conta de cada setor no botão **Passo a passo**;
+- mostra, ao lado dos hosts de cada setor, o bloco que ele vai receber (/26, /27...) enquanto eu digito, e um clique no bloco abre a conta daquela linha;
+- mostra a conta de cada setor no botão **Passo a passo** ou com um clique na linha da tabela;
 - tem um botão **?** em cada campo e em cada resultado, que diz o que é aquilo e, nos resultados, mostra a conta com os números do plano;
 - gera os comandos Cisco: VLANs e trunk no switch, subinterfaces com `encapsulation dot1Q` no roteador, `ip dhcp excluded-address`, `ip dhcp pool` (com `network`, `default-router` e `dns-server`) e `ip helper-address` quando o DHCP fica em outro equipamento.
 
@@ -44,16 +45,17 @@ O botão **Copiar link do plano** guarda tudo no endereço da página, então d�
 
 ## A conta passo a passo
 
-O botão **Passo a passo** mostra a conta setor por setor, na ordem em que os blocos são distribuídos. Cada passo mostra:
+O botão **Passo a passo** mostra a conta setor por setor, na ordem em que os blocos são distribuídos. Clicar numa linha da tabela ou num bloco da barra abre direto o passo daquele setor. Cada passo mostra:
 
-- quantos endereços o setor precisa e a menor potência de 2 em que eles cabem;
+- a conta inteira numa linha curta: `25 hosts → + 2 = 27 endereços → bloco de 32 (2⁵) → /27 (32 − 5) → 192.168.10.96/27`;
+- de quantos endereços o setor precisa e a menor potência de 2 em que eles cabem;
 - o prefixo e onde o bloco começa;
 - a faixa utilizável, o gateway, o broadcast e a sobra;
 - a máscara, a rede e o broadcast em binário, com os bits de host destacados.
 
-A barra e a tabela acompanham: o setor do passo fica marcado e o que ainda não foi distribuído fica apagado. Dá para avançar pelas setas do teclado, clicar num bloco da barra para ir direto ao passo dele ou usar **Reproduzir**. O último passo mostra o que sobrou e quanto a mesma rede gastaria sem VLSM.
+A barra e a tabela acompanham: o setor do passo fica marcado e o que ainda não foi distribuído fica apagado. Dá para avançar pelas setas do teclado, pelos botões ou com **Reproduzir**. O último passo mostra o que sobrou e quanto a mesma rede gastaria sem VLSM.
 
-![Passo a passo no setor Administração, com a conta, o binário e o bloco marcado na barra](imagens/passo-a-passo.png)
+![Passo a passo no setor Administração, com a conta em uma linha, o binário e o bloco marcado na barra](imagens/passo-a-passo.png)
 
 ## Tutorial para iniciantes
 
@@ -81,29 +83,41 @@ O desafio é a página inicial. Aparecem uma rede base e 5 ou 6 setores, e eu re
 - Cada campo já vem com o começo da rede escrito (num /24, os três primeiros números), e eu completo só o resto e o prefixo. Se eu digitar o endereço inteiro por hábito, a repetição sai sozinha.
 - Em cima da tabela fica uma consulta rápida de quantos endereços tem cada prefixo, da rede base até o /30.
 - Uma barra da rede base se preenche com os blocos que vou digitando e mostra quando dois deles se sobrepõem.
-- No fim, no topo da tela, aparecem o tempo, os erros, a sequência de dias, os botões de compartilhar e quanto falta para o próximo desafio. **Ver a conta passo a passo** abre o mesmo exercício no planejador, já com a explicação.
+- No fim, no topo da tela, aparecem o tempo, os erros, a sequência de dias, a imagem para compartilhar e quanto falta para o próximo desafio.
+- **Ver a conta passo a passo** mostra a solução ali mesmo, embaixo da tabela: um setor por vez, com a conta, onde o bloco começa, a minha resposta ao lado da certa e a barra da rede se preenchendo. Quem desiste já encontra a solução aberta. Dali, um link leva o mesmo exercício para o planejador, com os comandos Cisco.
 - O histórico (desafios feitos, sequência de dias e melhor tempo) fica salvo só no navegador.
 - **Treinar mais** gera exercícios novos em três níveis: fácil (3 ou 4 setores num /24), médio (5 ou 6) e difícil (6 a 8 setores num /23 ou /22). Cada treino tem um link próprio, então dá para mandar o mesmo exercício para outra pessoa.
 
-O resultado sai num texto curto para colar no WhatsApp ou no LinkedIn, sem as respostas: o tempo, os erros, uma linha por conferência com um quadrado por setor (cheio quando acertei, vazado quando errei) e o link do mesmo desafio:
-
-```
-Desafio VLSM #1 · 22/12/2026
-6 setores em 0:47 · 1 erro
-□■□□□■
-■■■■■■
-Tente também: https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22
-```
-
 ![Desafio do dia corrigido: cinco respostas certas, uma delas fora da ordem do maior para o menor, e uma errada com o motivo](imagens/desafio.png)
+
+### Compartilhar o resultado
+
+No fim, a página desenha uma imagem do resultado, no formato 4:5 que ocupa mais espaço no feed do celular, e monta um texto curto. A imagem traz o número do desafio, a data, o tempo, os erros, a sequência e uma linha por conferência, com um quadrado por setor: cheio quando acertei, vazado quando errei. Nem a imagem nem o texto mostram a rede ou as respostas, então quem vê o post ainda pode jogar valendo.
+
+- No celular, **Compartilhar imagem** abre o menu do aparelho com a imagem e o texto juntos, para o WhatsApp, o LinkedIn ou outro app.
+- No computador, **Postar no LinkedIn** baixa a imagem e copia o texto; no LinkedIn, é só começar um post, colar e anexar. **Enviar no WhatsApp** abre a conversa com o texto e o link.
+
+O texto que vai junto:
+
+```
+Desafio de VLSM #1 · 22/12/2026
+Dividi uma rede /24 entre 6 setores em 3:13, com 1 erro.
+■■□■■■
+■■■■■■
+Consegue mais rápido? https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22
+```
+
+![Tela final: tempo, erros e sequência, a imagem do resultado e os botões para postar no LinkedIn, enviar no WhatsApp, baixar a imagem e copiar o texto](imagens/resultado.png)
+
+![A conta passo a passo na aba do desafio, no setor Logística: a conta em uma linha, onde o bloco começa, a resposta certa e a barra da rede](imagens/solucao.png)
 
 ## O exemplo
 
-O botão **Exemplo do laboratório** usa a rede do meu laboratório de matriz e filial no Packet Tracer ([enterprise-network-packet-tracer](https://github.com/Peclat/enterprise-network-packet-tracer)): as mesmas 8 VLANs, o trunk na Fa0/1 e o DHCP nos dois roteadores. No laboratório, cada VLAN ficou com uma /24 inteira, 254 endereços para um ou dois PCs. Aqui eu dei uma quantidade de hosts para cada setor e coloquei tudo, mais o link entre os roteadores, num único `192.168.10.0/24`. Ainda sobram 20 endereços.
+O botão **Exemplo do laboratório** usa a rede do meu laboratório de matriz e filial no Packet Tracer ([enterprise-network-packet-tracer](https://github.com/Peclat/enterprise-network-packet-tracer)): as mesmas 8 VLANs, o trunk na Fa0/1 e o DHCP nos dois roteadores. No laboratório, cada VLAN ficou com um /24 inteiro, 254 endereços para um ou dois PCs. Aqui eu dei uma quantidade de hosts para cada setor e coloquei tudo, mais o link entre os roteadores, num único `192.168.10.0/24`. Ainda sobram 20 endereços.
 
 | Setor | Hosts | Rede |
 |---|---:|---|
-| Visitante Matriz | 50 | 192.168.10.0/26 |
+| Visitantes Matriz | 50 | 192.168.10.0/26 |
 | Operacional | 28 | 192.168.10.64/27 |
 | Administração | 25 | 192.168.10.96/27 |
 | Atendimento | 20 | 192.168.10.128/27 |
@@ -132,7 +146,7 @@ Os testes usam o `node:test`, do Node 18 em diante:
 npm test
 ```
 
-Os valores esperados nos testes do cálculo foram calculados à mão, inclusive o exemplo inteiro e os comandos gerados para ele. Os testes do desafio geram 400 exercícios de cada nível e 365 desafios do dia seguidos e conferem que todos têm solução. Também conferem que o mesmo dia dá o mesmo desafio, que o dia seguinte dá outro, que a troca acontece à meia-noite de Brasília com o aparelho em outros fusos, e cada tipo de erro da correção. O tutorial e as ajudas têm testes com as contas do exemplo.
+Os valores esperados nos testes do cálculo foram calculados à mão, inclusive o exemplo inteiro e os comandos gerados para ele. Os testes do desafio geram 400 exercícios de cada nível e 365 desafios do dia seguidos e conferem que todos têm solução. Também conferem que o mesmo dia dá o mesmo desafio, que o dia seguinte dá outro, que a troca acontece à meia-noite de Brasília com o aparelho em outros fusos, e cada tipo de erro da correção. A solução passo a passo, o bloco de cada linha do formulário, o tutorial e as ajudas têm testes com contas feitas à mão, e o texto e a imagem do resultado têm testes que conferem que a rede, os setores e as respostas não aparecem neles.
 
 ## Arquivos
 
@@ -145,11 +159,13 @@ js/exemplo.js        rede de exemplo (matriz e filial)
 js/explicacao.js     textos do passo a passo, do tutorial e da comparação sem VLSM
 js/ajuda.js          textos dos botões ?
 js/desafio.js        exercícios, correção, datas e histórico do desafio
+js/cartao.js         imagem do resultado e capa dos links, desenhadas num canvas
+js/tela-solucao.js   solução passo a passo na aba do desafio
 js/tela-desafio.js   tela do desafio
 js/tela-tutorial.js  tela do tutorial
 js/balao.js          balão dos botões ?
 js/app.js            abas, formulário, tabela, barra, passo a passo e comandos
-imagens/             capturas do README e a imagem de prévia dos links
+imagens/             capturas do README e a capa dos links (desafio-do-dia.png)
 tests/               testes com node:test
 ```
 

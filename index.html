@@ -13,13 +13,13 @@
   <meta property="og:title" content="Desafio de VLSM do dia">
   <meta property="og:description" content="Todo dia uma rede nova para dividir entre os setores. Quanto tempo você leva? Tem também um planejador que gera VLANs, dot1Q e DHCP prontos para o Packet Tracer.">
   <meta property="og:url" content="https://peclat.github.io/planejador-vlsm/">
-  <meta property="og:image" content="https://peclat.github.io/planejador-vlsm/imagens/compartilhar.png">
+  <meta property="og:image" content="https://peclat.github.io/planejador-vlsm/imagens/desafio-do-dia.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Planejador de VLSM: comandos Cisco de uma subinterface e de um pool DHCP e uma barra com o bloco de cada setor numa rede /24">
+  <meta property="og:image:alt" content="Desafio de VLSM do dia: divida a rede entre os setores. Quanto tempo você leva? Abaixo, a rede 192.168.1.0/24 dividida entre Vendas /26, TI /27 e RH /28, com o resto livre.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='10' width='14' height='12' rx='2' fill='%23257de0'/%3E%3Crect x='17' y='10' width='7' height='12' rx='2' fill='%23f47230'/%3E%3Crect x='26' y='10' width='5' height='12' rx='2' fill='%2300b894'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/estilo.css?v=2026-12-22c">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -121,6 +121,32 @@
             </div>
           </div>
         </form>
+
+        <section id="desafio-solucao" class="solucao" aria-labelledby="solucao-titulo" hidden>
+          <div class="solucao-topo">
+            <div>
+              <h3 id="solucao-titulo" tabindex="-1">A conta, passo a passo</h3>
+              <p class="dica">Uma solução, do maior setor para o menor. Use os botões ou as setas do teclado.</p>
+            </div>
+            <button type="button" id="solucao-fechar" class="botao botao-discreto">Fechar</button>
+          </div>
+          <div class="tutorial-navegacao">
+            <span id="solucao-contador" class="passos-contador"></span>
+            <ol id="solucao-trilha" class="tutorial-trilha" aria-label="Passos da solução"></ol>
+          </div>
+          <div id="solucao-passo" class="solucao-passo"></div>
+          <div class="solucao-mapa" aria-hidden="true">
+            <div id="solucao-barra" class="solucao-barra"></div>
+            <div id="solucao-regua" class="solucao-regua"></div>
+          </div>
+          <p class="dica solucao-dica-regua">Os números da régua contam os endereços desde o começo da rede.</p>
+          <div class="solucao-controles">
+            <button type="button" id="solucao-anterior" class="botao botao-discreto">Anterior</button>
+            <button type="button" id="solucao-proximo" class="botao">Próximo</button>
+            <button type="button" id="solucao-planejador" class="botao-texto">Abrir no planejador, com os comandos Cisco</button>
+          </div>
+          <p id="solucao-anuncio" class="sr-only" aria-live="polite"></p>
+        </section>
       </section>
 
       <section class="painel" aria-labelledby="titulo-historico">
@@ -128,7 +154,7 @@
           <h2 id="titulo-historico">Seu histórico</h2>
         </div>
         <dl id="numeros" class="numeros"></dl>
-        <p class="dica">Conta só o desafio feito no próprio dia e fica salvo neste navegador. A sequência conta os dias concluídos.</p>
+        <p class="dica">Entra só o desafio feito no próprio dia, e tudo fica salvo neste navegador. A sequência conta os dias seguidos com o desafio concluído.</p>
 
         <h3 class="treino-titulo">Treinar mais</h3>
         <p class="dica">Exercícios novos a qualquer hora, sem contar no histórico.</p>
@@ -182,7 +208,7 @@
 
         <p id="nota-exemplo" class="nota-exemplo" hidden>
           Exemplo: as 8 VLANs do meu laboratório de matriz e filial no Packet Tracer e o link entre os dois roteadores.
-          No laboratório cada VLAN usa uma /24; aqui todas dividem um /24 só. As quantidades de hosts são simuladas.
+          No laboratório, cada VLAN usa um /24 inteiro; aqui, todas dividem um /24 só. As quantidades de hosts são simuladas.
           <a href="https://github.com/Peclat/enterprise-network-packet-tracer">Ver o laboratório</a>
         </p>
 
@@ -201,6 +227,7 @@
             <span class="com-ajuda"><span aria-hidden="true">Local</span><button type="button" class="ajuda" data-ajuda="local" aria-label="Ajuda: campo Local"><span aria-hidden="true">?</span></button></span>
             <span class="com-ajuda"><span aria-hidden="true">VLAN</span><button type="button" class="ajuda" data-ajuda="vlan" aria-label="Ajuda: campo VLAN"><span aria-hidden="true">?</span></button></span>
             <span class="com-ajuda"><span aria-hidden="true">Hosts</span><button type="button" class="ajuda" data-ajuda="hosts" aria-label="Ajuda: campo Hosts"><span aria-hidden="true">?</span></button></span>
+            <span class="com-ajuda"><span aria-hidden="true">Bloco</span><button type="button" class="ajuda" data-ajuda="bloco" aria-label="Ajuda: coluna Bloco"><span aria-hidden="true">?</span></button></span>
             <span class="com-ajuda centro"><span aria-hidden="true">DHCP</span><button type="button" class="ajuda" data-ajuda="dhcp" aria-label="Ajuda: campo DHCP"><span aria-hidden="true">?</span></button></span>
             <span></span>
           </div>
@@ -234,7 +261,7 @@
         <div class="painel-topo">
           <h2 id="titulo-resultado">Plano de endereçamento</h2>
           <div class="acoes">
-            <button type="button" id="abrir-passos" class="botao botao-discreto" aria-pressed="false" aria-controls="passo-a-passo">Passo a passo</button>
+            <button type="button" id="abrir-passos" class="botao" aria-pressed="false" aria-controls="passo-a-passo">Passo a passo</button>
             <button type="button" id="copiar-link" class="botao botao-discreto">Copiar link do plano</button>
             <button type="button" id="copiar-tabela" class="botao botao-discreto">Copiar tabela</button>
           </div>
@@ -282,6 +309,7 @@
               <tbody></tbody>
             </table>
           </div>
+          <p class="dica dica-clique">Clique numa linha da tabela ou num bloco da barra para ver a conta daquele setor.</p>
         </div>
       </section>
 
@@ -393,7 +421,7 @@
         <div class="painel-topo">
           <h2 id="titulo-como">Como a conta funciona</h2>
         </div>
-        <p class="como-intro">VLSM é dividir uma rede em sub-redes de tamanhos diferentes, cada uma do tamanho que o setor precisa. Sem VLSM, todas teriam o tamanho da maior, e o espaço acaba rápido.</p>
+        <p class="como-intro">VLSM é dividir uma rede em sub-redes de tamanhos diferentes, cada uma do tamanho de que o setor precisa. Sem VLSM, todas teriam o tamanho da maior, e o espaço acaba rápido.</p>
         <ol class="como-passos">
           <li><strong>Conte os endereços.</strong> Some 2 aos hosts de cada setor: um endereço para a rede e outro para o broadcast. 50 hosts pedem 52 endereços.</li>
           <li><strong>Arredonde para uma potência de 2.</strong> 52 vai para 64, que é 2⁶. São 6 bits de host, então o prefixo é /26 (32 − 6) e a máscara, 255.255.255.192.</li>
@@ -466,20 +494,22 @@
         </div>
         <p class="exemplo-conta"><code>.0/26</code> para Vendas, <code>.64/27</code> para TI (0 + 64) e <code>.96/28</code> para RH (64 + 32).</p>
       </figure>
-      <p class="regras-rodape">Errou? A linha diz o tipo do erro, sem dar a resposta, e cada conferência com erro soma 10 segundos. Desafio novo todo dia à meia-noite (Brasília).</p>
+      <p class="regras-rodape">Errou? A linha diz o tipo do erro, sem dar a resposta, e cada conferência com erro soma 10 segundos. Sai um desafio novo todo dia à meia-noite, no horário de Brasília.</p>
       <button type="button" class="botao botao-grande" data-fechar>Entendi</button>
     </div>
   </dialog>
 
-  <script src="js/vlsm.js"></script>
-  <script src="js/comandos.js"></script>
-  <script src="js/exemplo.js"></script>
-  <script src="js/explicacao.js"></script>
-  <script src="js/ajuda.js"></script>
-  <script src="js/desafio.js"></script>
-  <script src="js/tela-desafio.js"></script>
-  <script src="js/tela-tutorial.js"></script>
-  <script src="js/balao.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/vlsm.js?v=2026-12-22c"></script>
+  <script src="js/comandos.js?v=2026-12-22c"></script>
+  <script src="js/exemplo.js?v=2026-12-22c"></script>
+  <script src="js/explicacao.js?v=2026-12-22c"></script>
+  <script src="js/ajuda.js?v=2026-12-22c"></script>
+  <script src="js/desafio.js?v=2026-12-22c"></script>
+  <script src="js/cartao.js?v=2026-12-22c"></script>
+  <script src="js/tela-solucao.js?v=2026-12-22c"></script>
+  <script src="js/tela-desafio.js?v=2026-12-22c"></script>
+  <script src="js/tela-tutorial.js?v=2026-12-22c"></script>
+  <script src="js/balao.js?v=2026-12-22c"></script>
+  <script src="js/app.js?v=2026-12-22c"></script>
 </body>
 </html>

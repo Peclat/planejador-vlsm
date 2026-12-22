@@ -348,32 +348,38 @@ test('texto para compartilhar: tempo, erros e conferências, sem respostas e sem
   };
   const texto = Desafio.textoParaCompartilhar(ex, partida);
   assert.equal(texto, [
-    'Desafio VLSM #1 · 22/12/2026',
-    '6 setores em 3:12 · 2 erros',
+    'Desafio de VLSM #1 · 22/12/2026',
+    'Dividi uma rede /24 entre 6 setores em 3:12, com 2 erros.',
     '□■■□■■',
     '■■■□■■',
     '■■■■■■',
-    'Tente também: https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22'
+    'Consegue mais rápido? https://peclat.github.io/planejador-vlsm/#desafio=2026-12-22'
   ].join('\n'));
+  // Nem as respostas nem a rede base: quem vê o post não faz a conta antes do Jogar.
   for (const resposta of respostasCertas(ex)) assert.equal(texto.includes(resposta), false);
-  assert.equal(texto.includes(ex.redeBase), false);
+  assert.equal(texto.includes(ex.redeBase.split('/')[0]), false);
+  for (const setor of ex.setores) assert.equal(texto.includes(setor.nome), false);
   assert.equal(/\p{Extended_Pictographic}/u.test(texto), false);
+  assert.doesNotMatch(texto, /[\u2013\u2014]/);
 
   const treino = Desafio.treino('k3f9a2', 'dificil');
   const linhas = Desafio.textoParaCompartilhar(treino, {
     segundos: 3725, erros: 0, conferencias: [treino.setores.map(() => true)]
   }).split('\n');
   assert.equal(linhas[0], 'Treino de VLSM · nível difícil');
-  assert.equal(linhas[1], treino.setores.length + ' setores em 1:02:05 · sem erros');
-  assert.equal(linhas[3], 'Tente também: https://peclat.github.io/planejador-vlsm/#treino=k3f9a2&nivel=dificil');
+  assert.equal(linhas[1], 'Dividi uma rede ' + Desafio.prefixoDaBase(treino) + ' entre ' + treino.setores.length + ' setores em 1:02:05, sem erros.');
+  assert.equal(linhas[3], 'Tente o mesmo exercício: https://peclat.github.io/planejador-vlsm/#treino=k3f9a2&nivel=dificil');
 
   // Muitas conferências: o texto mostra só as últimas 8.
   const muitas = Array.from({ length: 12 }, (_, i) => [i === 11, true]);
   const longo = Desafio.textoParaCompartilhar(exercicioFixo(), { segundos: 60, erros: 11, conferencias: muitas }).split('\n');
-  assert.equal(longo[2], '(12 conferências; as últimas 8:)');
+  assert.equal(longo[1].endsWith('em 1:00, com 11 erros.'), true);
+  assert.equal(longo[2], '(12 conferências; as 8 últimas:)');
   assert.equal(longo.length, 2 + 1 + 8 + 1);
   assert.equal(longo[10], '■■');
   assert.equal(Desafio.textoDosErros(1), '1 erro');
+  assert.equal(Desafio.comErros(1), 'com 1 erro');
+  assert.equal(Desafio.comErros(0), 'sem erros');
 });
 
 test('semente nova só com letras e números', () => {

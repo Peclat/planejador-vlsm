@@ -70,18 +70,48 @@
       return inicio + 'o plano ocuparia ' + milhar(c.total) + ' endereços. Com VLSM, ocupa ' + milhar(c.usados) + '.';
     }
     return inicio + 'seriam ' + milhar(c.total) + ' endereços, e o /' + c.basePrefixo + ' só tem ' + milhar(c.baseTotal) +
-      '. Com VLSM, cabe com ' + milhar(c.usados) + '.';
+      '. Com VLSM, tudo cabe em ' + milhar(c.usados) + '.';
+  }
+
+  function textoDosHosts(n) {
+    return milhar(n) + (n === 1 ? ' host' : ' hosts');
+  }
+
+  /*
+   * A conta de um setor em pedaços curtos, um depois do outro:
+   * ['50 hosts', '+ 2 = 52 endereços', 'bloco de 64 (2⁶)', '/26 (32 − 6)', '192.168.10.0/26'].
+   * Com o gateway somado, entra '+ 1 gateway' depois dos hosts.
+   */
+  function cadeia(s) {
+    const bits = bitsDoBloco(s.tamanho);
+    const itens = [textoDosHosts(s.hosts)];
+    if (s.necessarios > s.hosts) itens.push('+ 1 gateway');
+    itens.push('+ 2 = ' + milhar(s.necessarios + 2) + ' endereços');
+    itens.push('bloco de ' + milhar(s.tamanho) + ' (2' + sobrescrito(bits) + ')');
+    itens.push('/' + s.prefixo + ' (32 − ' + bits + ')');
+    itens.push(s.rede + '/' + s.prefixo);
+    return itens;
+  }
+
+  // "52 endereços não cabem em 32 (/27), mas cabem em 64 (2⁶)": por que o bloco não é o de baixo.
+  function porQueEsseBloco(enderecos, tamanho, prefixo) {
+    const bits = bitsDoBloco(tamanho);
+    if (tamanho <= 4) {
+      return 'O menor bloco da conta é o de 4 (2²), um /30, e ' + (enderecos === 1 ? 'o endereço cabe' : 'os ' + milhar(enderecos) + ' endereços cabem') + ' nele.';
+    }
+    return milhar(enderecos) + ' endereços não cabem em ' + milhar(tamanho / 2) + ' (/' + (prefixo + 1) + '), mas cabem em ' +
+      milhar(tamanho) + ' (2' + sobrescrito(bits) + '). O prefixo é /' + prefixo + ', porque 32 − ' + bits + ' = ' + prefixo + '.';
   }
 
   function passoDaSubrede(s, indice) {
     const bits = bitsDoBloco(s.tamanho);
     const enderecos = s.necessarios + 2;
     const comGateway = s.necessarios > s.hosts;
-    const hosts = milhar(s.hosts) + (s.hosts === 1 ? ' host' : ' hosts');
+    const hosts = textoDosHosts(s.hosts);
     const rede = s.rede + '/' + s.prefixo;
     const linhas = [
       hosts + (comGateway ? ' + gateway' : '') + ' + rede + broadcast = ' + milhar(enderecos) + ' endereços.',
-      'A menor potência de 2 que cabe ' + milhar(enderecos) + ' é ' + milhar(s.tamanho) + ' (2' + sobrescrito(bits) + '). ' +
+      'A menor potência de 2 em que cabem ' + milhar(enderecos) + ' endereços é ' + milhar(s.tamanho) + ' (2' + sobrescrito(bits) + '). ' +
         'São ' + bits + ' bits de host, então o prefixo é /' + s.prefixo + ' (32 − ' + bits + ').',
       indice === 0
         ? 'O primeiro bloco começa no início da rede base: ' + rede + '.'
@@ -96,6 +126,7 @@
       tipo: 'subrede',
       indice: indice,
       titulo: s.nome + ', ' + hosts,
+      cadeia: cadeia(s),
       linhas: linhas,
       binario: {
         prefixo: s.prefixo,
@@ -141,6 +172,67 @@
     const texto = textoDaComparacao(comparacao(plano));
     if (texto) linhas.push(texto);
     lista.push({ tipo: 'fim', titulo: 'O que sobrou', linhas: linhas });
+    return lista;
+  }
+
+  /*
+   * A solução do desafio passo a passo, para a tela do desafio:
+   *   1. ordenar os setores;
+   *   2. um passo por setor, com a conta e onde o bloco começa;
+   *   3. o que sobrou e por que outras ordens também valem.
+   * inicio e tamanho de cada setor contam endereços desde o começo da rede
+   * base, para a barra.
+   */
+  function solucao(plano) {
+    const base = plano.base;
+    const lista = [{
+      id: 'ordem',
+      titulo: 'Ordene do maior para o menor',
+      texto: 'Comece pelo setor que precisa de mais endereços. Do maior para o menor, cada bloco começa logo depois do anterior e ' +
+        'já cai num múltiplo do próprio tamanho, então não sobra buraco no meio.',
+      itens: plano.subredes.map(function (s) { return s.nome + ', ' + textoDosHosts(s.hosts); })
+    }];
+
+    let anterior = null;
+    plano.subredes.forEach(function (s, i) {
+      const inicio = s.n.rede - base.n.rede;
+      const enderecos = s.necessarios + 2;
+      const linhas = [
+        textoDosHosts(s.hosts) + ' + 2 (rede e broadcast) = ' + milhar(enderecos) + ' endereços.',
+        porQueEsseBloco(enderecos, s.tamanho, s.prefixo),
+        anterior
+          ? 'Começa onde o anterior terminou: ' + milhar(anterior.inicio) + ' + ' + milhar(anterior.tamanho) + ' = ' + milhar(inicio) +
+            ', ou seja, ' + s.rede + '.'
+          : 'É o primeiro bloco, então começa no início da rede: ' + s.rede + '.',
+        'Vai de ' + s.rede + ' a ' + s.broadcast + '. A resposta é ' + s.rede + '/' + s.prefixo + '.'
+      ];
+      lista.push({
+        id: 'setor',
+        indice: i,
+        ordem: s.ordem,
+        nome: s.nome,
+        titulo: s.nome + ', ' + textoDosHosts(s.hosts),
+        cadeia: cadeia(s),
+        linhas: linhas,
+        resposta: s.rede + '/' + s.prefixo,
+        inicio: inicio,
+        tamanho: s.tamanho
+      });
+      anterior = { inicio: inicio, tamanho: s.tamanho };
+    });
+
+    const linhas = [
+      'Os ' + plano.subredes.length + ' blocos ocupam ' + milhar(plano.usados) + ' dos ' + milhar(plano.total) + ' endereços da rede.'
+    ];
+    if (plano.livre > 0) {
+      const blocos = plano.livres.map(function (b) { return b.rede + '/' + b.prefixo; });
+      linhas.push('Sobraram ' + milhar(plano.livre) + (plano.livre === 1 ? ' endereço livre: ' : ' endereços livres: ') + listar(blocos, 6) + '.');
+    } else {
+      linhas.push('A rede foi usada por inteiro.');
+    }
+    linhas.push('Outra ordem também vale, desde que cada bloco comece num múltiplo do próprio tamanho, fique dentro da rede e ' +
+      'não passe por cima de outro. A correção aceita qualquer divisão assim.');
+    lista.push({ id: 'fim', titulo: 'Pronto', linhas: linhas });
     return lista;
   }
 
@@ -278,11 +370,11 @@
           nome: s.nome,
           hosts: s.hosts,
           prefixo: e.certo.prefixo,
-          texto: s.nome + ', ' + s.hosts + ' hosts: o /' + e.menor.prefixo + ' tem ' + e.menor.uteis + ' úteis e não cabe; o /' +
-            e.certo.prefixo + ' tem ' + e.certo.uteis + ' e cabe.'
+          texto: s.nome + ', ' + s.hosts + ' hosts: não cabem no /' + e.menor.prefixo + ', que tem ' + e.menor.uteis + ' úteis, e cabem no /' +
+            e.certo.prefixo + ', que tem ' + e.certo.uteis + '.'
         };
       }),
-      fecho: 'Aqui os hosts já contam o gateway. Se o número que você recebeu não conta o roteador, some 1 antes; no planejador, é a opção "Somar o gateway aos hosts".'
+      fecho: 'Aqui os hosts já contam o gateway. Se o número que você recebeu não conta o roteador, some 1 antes; no planejador, é a opção “Somar o gateway aos hosts”.'
     };
 
     let fim = 0;
@@ -319,7 +411,10 @@
     sobrescrito: sobrescrito,
     comparacao: comparacao,
     textoDaComparacao: textoDaComparacao,
+    cadeia: cadeia,
+    porQueEsseBloco: porQueEsseBloco,
     passos: passos,
+    solucao: solucao,
     tabelaDePrefixos: tabelaDePrefixos,
     exemploDoTutorial: exemploDoTutorial,
     tutorial: tutorial

@@ -167,7 +167,7 @@ test('opções inválidas viram erro', () => {
   assert.match(Comandos.gerar(p, { interfaceRoteador: 'Gig 0/x' }).erros[0], /Interface do roteador inválida/);
   assert.match(Comandos.gerar(p, { portaSwitch: '' }).erros[0], /Porta do switch inválida/);
   assert.match(Comandos.gerar(p, { dns: '8.8.8' }).erros[0], /O DNS 8\.8\.8 não é um endereço IPv4 válido/);
-  assert.match(Comandos.gerar(p, { reservados: 'dez' }).erros[0], /IPs reservados/);
+  assert.match(Comandos.gerar(p, { reservados: 'dez' }).erros[0], /quantidade de IPs fixos/);
   assert.match(Comandos.gerar(p, { dhcp: { modo: 'servidor', ip: '' } }).erros[0], /IP do servidor DHCP/);
   assert.match(Comandos.gerar(p, { dhcp: { modo: 'central', ip: '10.0.0.1', local: 'Matriz' } }).erros[0], /local do roteador central/);
 });

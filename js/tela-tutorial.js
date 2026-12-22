@@ -189,7 +189,7 @@
         proximo,
         barraDaSoma(p),
         paragrafo(p.fecho),
-        paragrafo('Clique em "Preencher com exemplo" e o planejador faz esta mesma conta, com a tabela, o passo a passo e os comandos.', 'dica')
+        paragrafo('Clique em “Preencher com exemplo” e o planejador faz esta mesma conta, com a tabela, o passo a passo e os comandos.', 'dica')
       );
     }
   };

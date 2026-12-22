@@ -158,7 +158,7 @@
 
     const reservados = VLSM.lerInteiro(op.reservados == null || op.reservados === '' ? 0 : op.reservados);
     if (reservados === null) {
-      erros.push('Os IPs reservados precisam ser um número inteiro, zero ou mais.');
+      erros.push('A quantidade de IPs fixos precisa ser um número inteiro, de 0 para cima.');
     }
 
     const grupos = agruparPorLocal(plano.subredes);

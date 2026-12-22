@@ -30,7 +30,7 @@
       titulo: 'Setor',
       texto: [
         'O nome da rede: Vendas, TI, Link com a filial.',
-        'Nos comandos, o nome vira o nome da VLAN e do pool DHCP, sem acento e em maiúsculas: "Atendimento ao Público" fica ATENDIMENTO_AO_PUBLICO.'
+        'Nos comandos, o nome vira o nome da VLAN e do pool DHCP, sem acento e em maiúsculas: “Atendimento ao Público” fica ATENDIMENTO_AO_PUBLICO.'
       ]
     },
     local: {
@@ -50,8 +50,15 @@
     hosts: {
       titulo: 'Hosts',
       texto: [
-        'Quantos IPs o setor precisa: PCs, impressoras, telefones e o roteador, que é o gateway.',
-        'A conta soma mais 2, a rede e o broadcast, e escolhe o menor bloco em que tudo cabe. 50 hosts pedem 52 endereços, e o menor bloco com isso é o de 64, um /26.'
+        'De quantos IPs o setor precisa: PCs, impressoras, telefones e o roteador, que é o gateway.',
+        'A conta soma mais 2, a rede e o broadcast, e escolhe o menor bloco em que tudo cabe. 50 hosts pedem 52 endereços, e o menor bloco em que eles cabem é o de 64, um /26.'
+      ]
+    },
+    bloco: {
+      titulo: 'Bloco',
+      texto: [
+        'O tamanho de rede que o setor vai receber. Ele aparece enquanto você digita os hosts.',
+        'É a conta de sempre: hosts mais 2, arredondado para a potência de 2 de cima. Clique no bloco de um setor para ver a conta dele.'
       ]
     },
     dhcp: {
@@ -126,6 +133,39 @@
 
   function campo(chave) {
     return CAMPOS[chave] || null;
+  }
+
+  /*
+   * O bloco de um setor sozinho, para a coluna "Bloco" do formulário, que
+   * muda enquanto a pessoa digita os hosts. A conta é a mesma do vlsm.js:
+   * link ponto a ponto (2 hosts, sem VLAN) não soma o gateway.
+   * setor = { nome, vlan, hosts } como no formulário. Devolve null se os
+   * hosts não forem um número que caiba numa rede IPv4.
+   */
+  function blocoDoSetor(setor, somarGateway) {
+    const hosts = VLSM.lerInteiro(setor.hosts);
+    if (hosts === null || hosts < 1) return null;
+    const semVlan = String(setor.vlan == null ? '' : setor.vlan).trim() === '';
+    const link = semVlan && hosts === 2;
+    const necessarios = hosts + (somarGateway && !link ? 1 : 0);
+    const prefixo = VLSM.prefixoParaHosts(necessarios);
+    if (prefixo === null) return null;
+    const tamanho = VLSM.tamanhoDoBloco(prefixo);
+    const enderecos = necessarios + 2;
+    const nome = String(setor.nome == null ? '' : setor.nome).trim();
+    const texto = [
+      milhar(hosts) + (hosts === 1 ? ' host' : ' hosts') + (necessarios > hosts ? ' + 1 (gateway)' : '') +
+        ' + 2 (rede e broadcast) = ' + milhar(enderecos) + ' endereços.',
+      Explicacao.porQueEsseBloco(enderecos, tamanho, prefixo)
+    ];
+    if (link) texto.push('Com 2 hosts e sem VLAN, o setor conta como link ponto a ponto: as duas pontas são os roteadores.');
+    texto.push('A máscara é ' + VLSM.numeroParaIp(VLSM.mascaraDoPrefixo(prefixo)) + '. O endereço de cada rede sai na tabela do plano, do maior bloco para o menor.');
+    return {
+      prefixo: prefixo,
+      tamanho: tamanho,
+      titulo: (nome || 'Este setor') + ': /' + prefixo + ', ' + milhar(tamanho) + ' endereços',
+      texto: texto
+    };
   }
 
   // A linha usada nas contas de exemplo: o primeiro setor que não é link ponto a ponto.
@@ -232,10 +272,10 @@
           texto: comGateway
             ? [
               'A quantidade que você digitou para o setor.',
-              'Com "Somar o gateway aos hosts" marcado, a conta usa 1 a mais, para o roteador. ' + em + milhar(s.hosts) + ' + 1 = ' + milhar(s.necessarios) + '.'
+              'Com “Somar o gateway aos hosts” marcado, a conta usa 1 a mais, para o roteador. ' + em + milhar(s.hosts) + ' + 1 = ' + milhar(s.necessarios) + '.'
             ]
             : [
-              'A quantidade que você digitou: quantos IPs o setor precisa, já contando o gateway.',
+              'A quantidade que você digitou: de quantos IPs o setor precisa, já contando o gateway.',
               em + milhar(s.hosts) + '. É desse número que a conta da rede parte.'
             ]
         };
@@ -244,7 +284,7 @@
           titulo: 'Rede',
           texto: [
             'O primeiro endereço do bloco, com o prefixo.',
-            em + milhar(s.necessarios) + ' + 2 (rede e broadcast) = ' + milhar(s.necessarios + 2) + ' endereços. A menor potência de 2 que cabe isso é ' +
+            em + milhar(s.necessarios) + ' + 2 (rede e broadcast) = ' + milhar(s.necessarios + 2) + ' endereços. A menor potência de 2 em que eles cabem é ' +
               milhar(s.tamanho) + ' (2' + sobrescrito(bits) + '), então o prefixo é /' + s.prefixo + ' (32 − ' + bits + ').',
             anterior
               ? 'O bloco começa onde o anterior terminou: ' + anterior.rede + ' + ' + milhar(anterior.tamanho) + ' = ' + s.rede + '.'
@@ -303,6 +343,7 @@
   return {
     CAMPOS: CAMPOS,
     campo: campo,
+    blocoDoSetor: blocoDoSetor,
     resultado: resultado
   };
 });

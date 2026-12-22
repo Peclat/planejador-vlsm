@@ -144,6 +144,7 @@
     }
   }
 
+  // Copia o texto. Com um botão, ele mostra "Copiado" por um instante. Devolve se deu certo.
   async function copiar(texto, botao) {
     let ok = false;
     try {
@@ -164,12 +165,15 @@
       }
       area.remove();
     }
-    if (!botao.dataset.rotulo) botao.dataset.rotulo = botao.textContent;
-    botao.textContent = ok ? 'Copiado' : 'Não consegui copiar';
-    clearTimeout(botao._volta);
-    botao._volta = setTimeout(function () {
-      botao.textContent = botao.dataset.rotulo;
-    }, 1600);
+    if (botao) {
+      if (!botao.dataset.rotulo) botao.dataset.rotulo = botao.textContent;
+      botao.textContent = ok ? 'Copiado' : 'Não consegui copiar';
+      clearTimeout(botao._volta);
+      botao._volta = setTimeout(function () {
+        botao.textContent = botao.dataset.rotulo;
+      }, 1600);
+    }
+    return ok;
   }
 
   // ---------- linhas de setores ----------
@@ -205,15 +209,54 @@
     remover.setAttribute('aria-label', 'Remover setor');
     remover.innerHTML = ICONES.remover;
 
+    // O bloco do setor ("/26"), que muda enquanto a pessoa digita os hosts.
+    // Clicar nele abre o balão com a conta daquela linha.
+    const bloco = criar('div', 'celula celula-bloco');
+    const chip = criar('button', 'ajuda chip-bloco');
+    chip.type = 'button';
+    chip.dataset.ajuda = 'bloco-setor';
+    chip.setAttribute('aria-expanded', 'false');
+    chip.hidden = true;
+    bloco.append(criar('span', 'rotulo-celula', 'Bloco'), chip);
+
     linha.append(
       celulaTexto('nome', 'Setor', setor.nome, { placeholder: 'Nome do setor' }),
       celulaTexto('local', 'Local', setor.local, { placeholder: 'Opcional', lista: 'locais' }),
       celulaTexto('vlan', 'VLAN', setor.vlan, { placeholder: 'Opcional', inputmode: 'numeric', mono: true }),
       celulaTexto('hosts', 'Hosts', setor.hosts, { placeholder: 'Qtd.', inputmode: 'numeric', mono: true }),
+      bloco,
       dhcp,
       remover
     );
+    atualizarBloco(linha);
     return linha;
+  }
+
+  function setorDaLinha(linha) {
+    const valor = (campo) => linha.querySelector('[data-campo="' + campo + '"]').value;
+    return { nome: valor('nome'), vlan: valor('vlan'), hosts: valor('hosts') };
+  }
+
+  function atualizarBloco(linha) {
+    const chip = linha.querySelector('.chip-bloco');
+    const setor = setorDaLinha(linha);
+    const info = Ajuda.blocoDoSetor(setor, el.somarGateway.checked);
+    chip.hidden = !info;
+    if (!info) {
+      chip.textContent = '';
+      chip.removeAttribute('aria-label');
+      chip.removeAttribute('title');
+      return;
+    }
+    const nome = setor.nome.trim();
+    chip.textContent = '/' + info.prefixo;
+    chip.setAttribute('aria-label', (nome ? 'Bloco de ' + nome : 'Bloco deste setor') + ': /' + info.prefixo + ', ' +
+      VLSM.milhar(info.tamanho) + ' endereços. Ver a conta');
+    chip.title = VLSM.milhar(info.tamanho) + ' endereços. Clique para ver a conta.';
+  }
+
+  function atualizarBlocosDasLinhas() {
+    for (const linha of el.lista.querySelectorAll('.linha-setor')) atualizarBloco(linha);
   }
 
   function lerSetores() {
@@ -717,6 +760,17 @@
       for (const texto of p.itens) lista.append(criar('li', '', texto));
       conteudo.append(lista);
     }
+    // A conta do setor em pedaços: 50 hosts, + 2 = 52 endereços, bloco de 64...
+    if (p.cadeia) {
+      const cadeia = criar('ol', 'cadeia');
+      cadeia.setAttribute('aria-label', 'A conta em resumo');
+      for (const pedaco of p.cadeia) {
+        const item = criar('li');
+        item.append(criar('span', '', pedaco));
+        cadeia.append(item);
+      }
+      conteudo.append(cadeia);
+    }
     if (p.linhas) {
       const lista = criar('ul', 'passos-linhas');
       for (const texto of p.linhas) lista.append(criar('li', '', texto));
@@ -751,6 +805,17 @@
     el.passos.hidden = false;
     el.abrirPassos.setAttribute('aria-pressed', 'true');
     irParaPasso(indice || 0);
+  }
+
+  // A conta de um setor (ou do espaço livre), vinda de um clique na barra ou na tabela.
+  function abrirContaDe(indice) {
+    if (!ultimoPlano || !passos.length) return;
+    const alvo = indice === 'livre' ? passos.length - 1 : Number(indice) + 1;
+    if (!Number.isInteger(alvo)) return;
+    if (passo === null) abrirPassos(alvo);
+    else irParaPasso(alvo);
+    const rolagem = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    el.passos.scrollIntoView({ block: 'nearest', behavior: rolagem });
   }
 
   function fecharPassos() {
@@ -909,7 +974,7 @@
 
     const notas = resultado.notas.slice();
     if (resultado.grupos.some((g) => g.switch)) {
-      notas.push('Em switch 3560, rode switchport trunk encapsulation dot1q antes do switchport mode trunk.');
+      notas.push('Num switch 3560, rode switchport trunk encapsulation dot1q antes do switchport mode trunk.');
     }
     if (notas.length) {
       const secao = criar('div', 'extra-comandos');
@@ -936,6 +1001,8 @@
   function atualizar() {
     clearTimeout(espera);
     Balao.fechar(false);
+    // O bloco de cada linha muda mesmo quando o plano ainda tem erro.
+    atualizarBlocosDasLinhas();
     // Os locais vêm antes, para o seletor do DHCP central já ter as opções certas.
     atualizarLocais(lerSetores());
     const estado = lerEstado();
@@ -1081,7 +1148,12 @@
     el.passoProximo.focus({ preventScroll: true });
   }
 
-  function textoDaAjuda(chave) {
+  // botao: o "?" clicado. O chip do bloco usa a linha dele para fazer a conta.
+  function textoDaAjuda(chave, botao) {
+    if (chave === 'bloco-setor') {
+      const linha = botao && botao.closest('.linha-setor');
+      return linha ? Ajuda.blocoDoSetor(setorDaLinha(linha), el.somarGateway.checked) : null;
+    }
     return Ajuda.campo(chave) || Ajuda.resultado(chave, ultimoPlano);
   }
 
@@ -1229,16 +1301,24 @@
       }
       evento.preventDefault();
     });
-    // Com o passo a passo aberto, clicar num bloco ou numa linha vai para o passo dele.
+    // Clicar num bloco da barra ou numa linha da tabela abre a conta daquele
+    // setor, com o passo a passo aberto ou fechado. Enter no bloco também.
     el.barra.addEventListener('click', function (evento) {
       const bloco = evento.target.closest('.bloco');
-      if (!bloco || passo === null) return;
-      irParaPasso(bloco.dataset.indice === 'livre' ? passos.length - 1 : Number(bloco.dataset.indice) + 1);
+      if (bloco) abrirContaDe(bloco.dataset.indice);
+    });
+    el.barra.addEventListener('keydown', function (evento) {
+      if (evento.key !== 'Enter' && evento.key !== ' ') return;
+      const bloco = evento.target.closest('.bloco');
+      if (!bloco) return;
+      evento.preventDefault();
+      abrirContaDe(bloco.dataset.indice);
     });
     el.corpoTabela.addEventListener('click', function (evento) {
       const linha = evento.target.closest('tr');
-      if (!linha || passo === null) return;
-      irParaPasso(Number(linha.dataset.indice) + 1);
+      // Quem está selecionando um IP para copiar não quer abrir nada.
+      const selecao = window.getSelection ? String(window.getSelection()) : '';
+      if (linha && !selecao) abrirContaDe(linha.dataset.indice);
     });
 
     // Abas: clicar na aba que já está aberta não faz nada.

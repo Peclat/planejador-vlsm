@@ -220,7 +220,7 @@ test('hosts com separador de milhar', () => {
 
 test('nome para os comandos Cisco', () => {
   assert.equal(VLSM.nomeCisco('Administração'), 'ADMINISTRACAO');
-  assert.equal(VLSM.nomeCisco('Visitante Matriz'), 'VISITANTE_MATRIZ');
+  assert.equal(VLSM.nomeCisco('Visitantes Matriz'), 'VISITANTES_MATRIZ');
   assert.equal(VLSM.nomeCisco(' TI / Suporte '), 'TI_SUPORTE');
   assert.equal(VLSM.nomeCisco('Link Matriz-Filial'), 'LINK_MATRIZ_FILIAL');
   const longo = VLSM.nomeCisco('Departamento de Recursos Humanos e Folha');

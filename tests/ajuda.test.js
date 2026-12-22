@@ -76,3 +76,46 @@ test('sem comparação e sem espaço livre, os textos mudam', () => {
   assert.equal(Ajuda.resultado('nada', cheio), null);
   assert.equal(Ajuda.resultado('resumo', null), null);
 });
+
+test('bloco de cada linha do formulário: a conta do setor sozinho', () => {
+  const vendas = Ajuda.blocoDoSetor({ nome: 'Vendas', vlan: '10', hosts: '50' }, false);
+  assert.equal(vendas.prefixo, 26);
+  assert.equal(vendas.tamanho, 64);
+  assert.equal(vendas.titulo, 'Vendas: /26, 64 endereços');
+  assert.deepEqual(vendas.texto, [
+    '50 hosts + 2 (rede e broadcast) = 52 endereços.',
+    '52 endereços não cabem em 32 (/27), mas cabem em 64 (2⁶). O prefixo é /26, porque 32 − 6 = 26.',
+    'A máscara é 255.255.255.192. O endereço de cada rede sai na tabela do plano, do maior bloco para o menor.'
+  ]);
+
+  // 7 hosts: 9 endereços não cabem no /29 (8) e vão para o /28.
+  const semNome = Ajuda.blocoDoSetor({ nome: '  ', vlan: '', hosts: '7' }, false);
+  assert.equal(semNome.titulo, 'Este setor: /28, 16 endereços');
+
+  // Com o gateway somado, entra 1 endereço a mais...
+  const impressoras = Ajuda.blocoDoSetor({ nome: 'Impressoras', vlan: '40', hosts: '2' }, true);
+  assert.equal(impressoras.prefixo, 29);
+  assert.equal(impressoras.texto[0], '2 hosts + 1 (gateway) + 2 (rede e broadcast) = 5 endereços.');
+  // ...menos no link ponto a ponto, que tem 2 hosts e nenhuma VLAN.
+  const link = Ajuda.blocoDoSetor({ nome: 'WAN', vlan: '', hosts: '2' }, true);
+  assert.equal(link.prefixo, 30);
+  assert.equal(link.texto[0], '2 hosts + 2 (rede e broadcast) = 4 endereços.');
+  assert.match(link.texto.join(' '), /link ponto a ponto/);
+
+  for (const hosts of ['', 'abc', '0', '-3', '2,5', '5000000000']) {
+    assert.equal(Ajuda.blocoDoSetor({ nome: 'X', vlan: '', hosts: hosts }, false), null, hosts);
+  }
+});
+
+test('o bloco de cada linha bate com o do plano', () => {
+  for (const somarGateway of [false, true]) {
+    const estado = Object.assign({}, EXEMPLO, { opcoes: Object.assign({}, EXEMPLO.opcoes, { somarGateway: somarGateway }) });
+    const plano = VLSM.calcular(estado);
+    for (const s of plano.subredes) {
+      const original = estado.setores[s.ordem];
+      const bloco = Ajuda.blocoDoSetor({ nome: original.nome, vlan: original.vlan, hosts: original.hosts }, somarGateway);
+      assert.equal(bloco.prefixo, s.prefixo, original.nome + (somarGateway ? ' com gateway' : ''));
+      assert.doesNotMatch(bloco.titulo + bloco.texto.join(' '), /[\u2013\u2014]/);
+    }
+  }
+});

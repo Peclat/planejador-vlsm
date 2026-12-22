@@ -19,17 +19,17 @@ test('passo a passo do exemplo da matriz e filial', () => {
   const passos = Explicacao.passos(VLSM.calcular(EXEMPLO));
   assert.equal(passos.length, 11);
   assert.deepEqual(passos.map((p) => p.tipo), ['ordem'].concat(Array(9).fill('subrede'), 'fim'));
-  assert.deepEqual(passos[0].itens.slice(0, 3), ['Visitante Matriz, 50 hosts', 'Operacional, 28 hosts', 'Administração, 25 hosts']);
+  assert.deepEqual(passos[0].itens.slice(0, 3), ['Visitantes Matriz, 50 hosts', 'Operacional, 28 hosts', 'Administração, 25 hosts']);
 
   const primeiro = passos[1];
-  assert.equal(primeiro.titulo, 'Visitante Matriz, 50 hosts');
+  assert.equal(primeiro.titulo, 'Visitantes Matriz, 50 hosts');
   assert.equal(primeiro.linhas[2], 'O primeiro bloco começa no início da rede base: 192.168.10.0/26.');
 
   const administracao = passos[3];
   assert.equal(administracao.titulo, 'Administração, 25 hosts');
   assert.deepEqual(administracao.linhas, [
     '25 hosts + rede + broadcast = 27 endereços.',
-    'A menor potência de 2 que cabe 27 é 32 (2⁵). São 5 bits de host, então o prefixo é /27 (32 − 5).',
+    'A menor potência de 2 em que cabem 27 endereços é 32 (2⁵). São 5 bits de host, então o prefixo é /27 (32 − 5).',
     'O bloco começa no próximo endereço livre: 192.168.10.96/27. Como os blocos vêm do maior para o menor, ' +
       'esse endereço sempre cai no começo de um bloco de 32.',
     'Faixa utilizável de 192.168.10.97 até 192.168.10.126. O gateway fica em 192.168.10.97 e o broadcast é 192.168.10.127.',
@@ -44,12 +44,12 @@ test('passo a passo do exemplo da matriz e filial', () => {
 
   const link = passos[9];
   assert.equal(link.linhas[0], '2 hosts + rede + broadcast = 4 endereços.');
-  assert.equal(link.linhas[1], 'A menor potência de 2 que cabe 4 é 4 (2²). São 2 bits de host, então o prefixo é /30 (32 − 2).');
+  assert.equal(link.linhas[1], 'A menor potência de 2 em que cabem 4 endereços é 4 (2²). São 2 bits de host, então o prefixo é /30 (32 − 2).');
 
   assert.deepEqual(passos[10].linhas, [
     'Ficaram livres 20 endereços: 192.168.10.236/30 e 192.168.10.240/28.',
     'O maior bloco livre, 192.168.10.240/28, recebe um setor novo de até 14 hosts.',
-    'Sem VLSM, com 9 redes iguais de /26, seriam 576 endereços, e o /24 só tem 256. Com VLSM, cabe com 236.'
+    'Sem VLSM, com 9 redes iguais de /26, seriam 576 endereços, e o /24 só tem 256. Com VLSM, tudo cabe em 236.'
   ]);
 });
 
@@ -165,4 +165,84 @@ test('tutorial 6: a soma do exemplo, conta por conta', () => {
   assert.deepEqual(plano.erros, []);
   assert.deepEqual(plano.subredes.map((s) => s.rede + '/' + s.prefixo), somar.linhas.map((l) => l.rede));
   assert.equal(plano.livres[0].rede, somar.proximo);
+});
+
+// ---------- a conta em pedaços e a solução do desafio ----------
+
+test('a conta de cada setor em pedaços, com e sem o gateway somado', () => {
+  const tutorial = VLSM.calcular(Explicacao.exemploDoTutorial());
+  assert.deepEqual(tutorial.subredes.map(Explicacao.cadeia), [
+    ['50 hosts', '+ 2 = 52 endereços', 'bloco de 64 (2⁶)', '/26 (32 − 6)', '192.168.10.0/26'],
+    ['20 hosts', '+ 2 = 22 endereços', 'bloco de 32 (2⁵)', '/27 (32 − 5)', '192.168.10.64/27'],
+    ['10 hosts', '+ 2 = 12 endereços', 'bloco de 16 (2⁴)', '/28 (32 − 4)', '192.168.10.96/28']
+  ]);
+
+  const somado = VLSM.calcular({
+    redeBase: '10.0.0.0/24',
+    setores: [{ nome: 'Vendas', hosts: 30, vlan: 10 }, { nome: 'Link', hosts: 2 }],
+    opcoes: { somarGateway: true }
+  });
+  assert.deepEqual(Explicacao.cadeia(somado.subredes[0]),
+    ['30 hosts', '+ 1 gateway', '+ 2 = 33 endereços', 'bloco de 64 (2⁶)', '/26 (32 − 6)', '10.0.0.0/26']);
+  // O link ponto a ponto não soma o gateway.
+  assert.deepEqual(Explicacao.cadeia(somado.subredes[1]),
+    ['2 hosts', '+ 2 = 4 endereços', 'bloco de 4 (2²)', '/30 (32 − 2)', '10.0.0.64/30']);
+  // O passo a passo do planejador leva a mesma cadeia.
+  assert.deepEqual(Explicacao.passos(somado)[1].cadeia, Explicacao.cadeia(somado.subredes[0]));
+});
+
+test('por que o bloco é esse e não o de baixo', () => {
+  assert.equal(Explicacao.porQueEsseBloco(52, 64, 26),
+    '52 endereços não cabem em 32 (/27), mas cabem em 64 (2⁶). O prefixo é /26, porque 32 − 6 = 26.');
+  assert.equal(Explicacao.porQueEsseBloco(9, 16, 28),
+    '9 endereços não cabem em 8 (/29), mas cabem em 16 (2⁴). O prefixo é /28, porque 32 − 4 = 28.');
+  assert.equal(Explicacao.porQueEsseBloco(1002, 1024, 22),
+    '1.002 endereços não cabem em 512 (/23), mas cabem em 1.024 (2¹⁰). O prefixo é /22, porque 32 − 10 = 22.');
+  // Abaixo do /30 não há bloco menor para comparar.
+  assert.equal(Explicacao.porQueEsseBloco(4, 4, 30), 'O menor bloco da conta é o de 4 (2²), um /30, e os 4 endereços cabem nele.');
+  assert.equal(Explicacao.porQueEsseBloco(3, 4, 30), 'O menor bloco da conta é o de 4 (2²), um /30, e os 3 endereços cabem nele.');
+});
+
+test('solução do desafio: ordem, a conta de cada setor, onde ele começa e o que sobrou', () => {
+  // Vendas 50, RH 10, TI 20 e Link WAN 2 em 192.168.1.0/24, conta feita à mão:
+  // Vendas .0/26, TI .64/27, RH .96/28, Link WAN .112/30; sobram .116/30, .120/29 e .128/25.
+  const plano = VLSM.calcular({
+    redeBase: '192.168.1.0/24',
+    setores: [{ nome: 'Vendas', hosts: 50 }, { nome: 'RH', hosts: 10 }, { nome: 'TI', hosts: 20 }, { nome: 'Link WAN', hosts: 2 }]
+  });
+  const passos = Explicacao.solucao(plano);
+  assert.deepEqual(passos.map((p) => p.id), ['ordem', 'setor', 'setor', 'setor', 'setor', 'fim']);
+  assert.deepEqual(passos[0].itens, ['Vendas, 50 hosts', 'TI, 20 hosts', 'RH, 10 hosts', 'Link WAN, 2 hosts']);
+
+  const setores = passos.filter((p) => p.id === 'setor');
+  assert.deepEqual(setores.map((p) => [p.nome, p.ordem, p.inicio, p.tamanho, p.resposta]), [
+    ['Vendas', 0, 0, 64, '192.168.1.0/26'],
+    ['TI', 2, 64, 32, '192.168.1.64/27'],
+    ['RH', 1, 96, 16, '192.168.1.96/28'],
+    ['Link WAN', 3, 112, 4, '192.168.1.112/30']
+  ]);
+  assert.deepEqual(setores[0].linhas, [
+    '50 hosts + 2 (rede e broadcast) = 52 endereços.',
+    '52 endereços não cabem em 32 (/27), mas cabem em 64 (2⁶). O prefixo é /26, porque 32 − 6 = 26.',
+    'É o primeiro bloco, então começa no início da rede: 192.168.1.0.',
+    'Vai de 192.168.1.0 a 192.168.1.63. A resposta é 192.168.1.0/26.'
+  ]);
+  assert.equal(setores[1].linhas[2], 'Começa onde o anterior terminou: 0 + 64 = 64, ou seja, 192.168.1.64.');
+  assert.equal(setores[2].linhas[2], 'Começa onde o anterior terminou: 64 + 32 = 96, ou seja, 192.168.1.96.');
+  assert.equal(setores[3].linhas[1], 'O menor bloco da conta é o de 4 (2²), um /30, e os 4 endereços cabem nele.');
+  assert.equal(setores[3].linhas[3], 'Vai de 192.168.1.112 a 192.168.1.115. A resposta é 192.168.1.112/30.');
+  assert.deepEqual(setores[0].cadeia, ['50 hosts', '+ 2 = 52 endereços', 'bloco de 64 (2⁶)', '/26 (32 − 6)', '192.168.1.0/26']);
+
+  const fim = passos[5];
+  assert.equal(fim.linhas[0], 'Os 4 blocos ocupam 116 dos 256 endereços da rede.');
+  assert.equal(fim.linhas[1], 'Sobraram 140 endereços livres: 192.168.1.116/30, 192.168.1.120/29 e 192.168.1.128/25.');
+  assert.match(fim.linhas[2], /A correção aceita qualquer divisão assim\.$/);
+
+  const cheio = Explicacao.solucao(VLSM.calcular({ redeBase: '192.168.1.0/30', setores: [{ nome: 'Link', hosts: 2 }] }));
+  assert.equal(cheio[cheio.length - 1].linhas[1], 'A rede foi usada por inteiro.');
+
+  for (const p of passos) {
+    const texto = [p.titulo, p.texto || ''].concat(p.itens || [], p.linhas || [], p.cadeia || []).join(' ');
+    assert.doesNotMatch(texto, /[\u2013\u2014]/, p.titulo);
+  }
 });

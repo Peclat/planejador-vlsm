@@ -1,7 +1,7 @@
 /*
  * Exemplo: as 8 VLANs do meu laboratório de matriz e filial no Packet Tracer
  * (github.com/Peclat/enterprise-network-packet-tracer) mais o link entre os
- * dois roteadores. No laboratório cada VLAN usa uma /24 inteira; aqui todos os
+ * dois roteadores. No laboratório, cada VLAN usa um /24 inteiro; aqui, todos os
  * setores dividem um único 192.168.10.0/24.
  *
  * Nomes das VLANs, trunk na Fa0/1 e DHCP nos dois roteadores são os do
@@ -25,7 +25,7 @@
       { nome: 'Administração', local: 'Matriz', vlan: 10, hosts: 25, dhcp: true },
       { nome: 'TI', local: 'Matriz', vlan: 20, hosts: 10, dhcp: true },
       { nome: 'Financeiro', local: 'Matriz', vlan: 30, hosts: 12, dhcp: true },
-      { nome: 'Visitante Matriz', local: 'Matriz', vlan: 40, hosts: 50, dhcp: true },
+      { nome: 'Visitantes Matriz', local: 'Matriz', vlan: 40, hosts: 50, dhcp: true },
       { nome: 'Servidores', local: 'Matriz', vlan: 50, hosts: 6, dhcp: false },
       { nome: 'Atendimento', local: 'Filial', vlan: 60, hosts: 20, dhcp: true },
       { nome: 'Operacional', local: 'Filial', vlan: 70, hosts: 28, dhcp: true },

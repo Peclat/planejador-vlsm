@@ -16,7 +16,7 @@ test('os 9 setores cabem em 192.168.10.0/24', () => {
   const r = calcularExemplo();
   const tabela = r.subredes.map((s) => [s.nome, s.vlan, s.local, s.rede + '/' + s.prefixo, s.gateway, s.broadcast, s.sobra]);
   assert.deepEqual(tabela, [
-    ['Visitante Matriz', 40, 'Matriz', '192.168.10.0/26', '192.168.10.1', '192.168.10.63', 12],
+    ['Visitantes Matriz', 40, 'Matriz', '192.168.10.0/26', '192.168.10.1', '192.168.10.63', 12],
     ['Operacional', 70, 'Filial', '192.168.10.64/27', '192.168.10.65', '192.168.10.95', 2],
     ['Administração', 10, 'Matriz', '192.168.10.96/27', '192.168.10.97', '192.168.10.127', 5],
     ['Atendimento', 60, 'Filial', '192.168.10.128/27', '192.168.10.129', '192.168.10.159', 10],
@@ -55,7 +55,7 @@ test('comandos da matriz e da filial, com DHCP em cada roteador', () => {
     'vlan 30',
     ' name FINANCEIRO',
     'vlan 40',
-    ' name VISITANTE_MATRIZ',
+    ' name VISITANTES_MATRIZ',
     'vlan 50',
     ' name SERVIDORES',
     '!',

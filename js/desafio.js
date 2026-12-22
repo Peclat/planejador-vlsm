@@ -621,28 +621,40 @@
     return erros === 1 ? '1 erro' : erros + ' erros';
   }
 
+  // "com 1 erro", "com 3 erros" ou "sem erros".
+  function comErros(erros) {
+    return erros ? 'com ' + textoDosErros(erros) : textoDosErros(erros);
+  }
+
+  // O tamanho da rede base, sem o endereço: "/24".
+  function prefixoDaBase(exercicio) {
+    return '/' + String(exercicio.redeBase).split('/')[1];
+  }
+
   /*
    * Texto para colar no LinkedIn ou no WhatsApp. Mostra o tempo e como foi
-   * cada conferência, sem nenhuma resposta. Os quadrados não são emoji: são
-   * caracteres comuns, que aparecem iguais em qualquer lugar.
+   * cada conferência, sem a rede base e sem nenhuma resposta: quem vê o post
+   * não consegue fazer a conta antes de clicar em Jogar. Os quadrados não são
+   * emoji: são caracteres comuns, que aparecem iguais em qualquer lugar.
    * partida = { segundos, erros, conferencias }
    */
   function textoParaCompartilhar(exercicio, partida) {
     const titulo = exercicio.tipo === 'desafio'
-      ? 'Desafio VLSM #' + exercicio.numero + ' · ' + dataBR(exercicio.data)
+      ? 'Desafio de VLSM #' + exercicio.numero + ' · ' + dataBR(exercicio.data)
       : 'Treino de VLSM · nível ' + NIVEIS[exercicio.nivel].nome;
     const conferencias = partida.conferencias || [];
     const linhas = [
       titulo,
-      exercicio.setores.length + ' setores em ' + formatarTempo(partida.segundos) + ' · ' + textoDosErros(partida.erros)
+      'Dividi uma rede ' + prefixoDaBase(exercicio) + ' entre ' + exercicio.setores.length + ' setores em ' +
+        formatarTempo(partida.segundos) + ', ' + comErros(partida.erros) + '.'
     ];
     if (conferencias.length > LINHAS_NO_TEXTO) {
-      linhas.push('(' + conferencias.length + ' conferências; as últimas ' + LINHAS_NO_TEXTO + ':)');
+      linhas.push('(' + conferencias.length + ' conferências; as ' + LINHAS_NO_TEXTO + ' últimas:)');
     }
     for (const conferencia of conferencias.slice(-LINHAS_NO_TEXTO)) {
       linhas.push(conferencia.map(function (certo) { return certo ? '■' : '□'; }).join(''));
     }
-    linhas.push('Tente também: ' + linkDoExercicio(exercicio));
+    linhas.push((exercicio.tipo === 'desafio' ? 'Consegue mais rápido? ' : 'Tente o mesmo exercício: ') + linkDoExercicio(exercicio));
     return linhas.join('\n');
   }
 
@@ -675,6 +687,8 @@
     estatisticas: estatisticas,
     linkDoExercicio: linkDoExercicio,
     textoDosErros: textoDosErros,
+    comErros: comErros,
+    prefixoDaBase: prefixoDaBase,
     textoParaCompartilhar: textoParaCompartilhar
   };
 });

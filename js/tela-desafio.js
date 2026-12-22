@@ -12,6 +12,8 @@
 
   const Desafio = globalThis.Desafio;
   const VLSM = globalThis.VLSM;
+  const Cartao = globalThis.Cartao;
+  const TelaSolucao = globalThis.TelaSolucao;
   const $ = (seletor) => document.querySelector(seletor);
 
   const CHAVE_DIAS = 'planejador-vlsm:desafios';
@@ -444,6 +446,7 @@
   function mostrarInicio() {
     partida = null;
     pararRelogio();
+    TelaSolucao.esconder();
     desenharCabecalho(false);
     el.inicio.hidden = false;
     el.form.hidden = true;
@@ -462,8 +465,8 @@
         : Desafio.dataBR(ex.data) + ', de outro dia. Não entra no histórico.';
     }
     const n = ex.setores.length;
-    el.inicioChamada.textContent = (doDiaDeHoje() ? 'A rede de hoje vai para ' : 'Uma rede para ') +
-      n + ' setores. Quanto tempo você leva para dividir?';
+    el.inicioChamada.textContent = (doDiaDeHoje() ? 'Hoje, uma rede para dividir entre ' : 'Uma rede para dividir entre ') +
+      n + ' setores. Quanto tempo você leva?';
     el.inicioDica.textContent = 'O relógio começa quando você clicar em Jogar. Cada conferência com erro soma ' +
       Desafio.PENALIDADE + ' segundos.';
   }
@@ -514,6 +517,7 @@
 
   function mostrarJogo() {
     pararContagem();
+    TelaSolucao.esconder();
     desenharCabecalho(true);
     el.inicio.hidden = true;
     el.form.hidden = false;
@@ -569,8 +573,8 @@
     desenharPlacar();
     atualizarRelogio();
     mostrarPenalidade();
-    mensagem('erro', resultado.acertos + ' de ' + resultado.total + ' certos. Corrija as linhas marcadas e confira de novo: mais ' +
-      Desafio.PENALIDADE + ' segundos no tempo.');
+    mensagem('erro', resultado.acertos + ' de ' + resultado.total + ' respostas certas. Esta conferência somou ' +
+      Desafio.PENALIDADE + ' segundos ao tempo. Corrija as linhas marcadas e confira de novo.');
     const primeiroErrado = resultado.itens.findIndex(function (i) { return !i.certo; });
     el.linhas.querySelectorAll('input')[primeiroErrado].focus();
   }
@@ -614,6 +618,143 @@
     };
   }
 
+  /*
+   * Imagem e texto do resultado, com os botões de compartilhar. Nenhum dos
+   * dois mostra a rede base nem as respostas.
+   * No celular, "Compartilhar imagem" abre o menu do aparelho com a imagem e
+   * o texto juntos (WhatsApp, LinkedIn e o resto). No computador não dá para
+   * mandar a imagem direto para o LinkedIn: o botão baixa a imagem, copia o
+   * texto e mostra o que fazer lá.
+   */
+  function areaDeCompartilhar(registro) {
+    const texto = Desafio.textoParaCompartilhar(exercicio, registro);
+    const extra = {};
+    if (exercicio.tipo === 'desafio' && registro.jogadoEm === exercicio.data) {
+      extra.sequencia = Desafio.estatisticas(dias(), hoje()).sequencia;
+    }
+    const dados = Cartao.conteudo(exercicio, registro, extra);
+    const nomeArquivo = (exercicio.tipo === 'desafio' ? 'desafio-vlsm-' + exercicio.numero : 'treino-vlsm-' + exercicio.semente) + '.png';
+
+    const area = criar('div', 'compartilhar-area');
+    const figura = criar('figure', 'cartao-previa');
+    const imagem = criar('img');
+    imagem.alt = dados.descricao;
+    imagem.width = 1080;
+    imagem.height = 1350;
+    figura.append(imagem);
+
+    const lado = criar('div', 'compartilhar-lado');
+    lado.append(
+      criar('h3', 'compartilhar-titulo', 'Compartilhe o resultado'),
+      criar('p', 'dica compartilhar-dica', 'A imagem e o texto mostram o tempo e cada conferência, sem a rede e sem as respostas. Quem vir o post ainda pode jogar valendo.')
+    );
+    const botoes = criar('div', 'acoes compartilhar');
+    const nota = criar('p', 'dica nota-compartilhar');
+    nota.setAttribute('role', 'status');
+    const previa = criar('pre', 'previa-texto', texto);
+    previa.setAttribute('aria-label', 'Texto que vai junto com a imagem');
+    lado.append(botoes, nota, previa);
+    area.append(figura, lado);
+
+    let canvas = null;
+    let blob = null;
+    try {
+      canvas = Cartao.desenhar(document.createElement('canvas'), dados);
+      imagem.src = canvas.toDataURL('image/png');
+      Cartao.paraBlob(canvas).then(function (b) { blob = b; });
+    } catch (erro) {
+      // Navegador sem canvas: fica só o texto.
+      figura.hidden = true;
+    }
+
+    function avisar(partes) {
+      nota.textContent = '';
+      nota.append.apply(nota, partes);
+    }
+
+    function baixar() {
+      if (!canvas) return false;
+      const endereco = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+      const link = criar('a');
+      link.href = endereco;
+      link.download = nomeArquivo;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      if (blob) setTimeout(function () { URL.revokeObjectURL(endereco); }, 5000);
+      return true;
+    }
+
+    function arquivo() {
+      try {
+        return blob ? new File([blob], nomeArquivo, { type: 'image/png' }) : null;
+      } catch (erro) {
+        return null;
+      }
+    }
+
+    const toque = Boolean(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    if (toque && navigator.share) {
+      const compartilhar = botao('Compartilhar imagem', 'botao');
+      compartilhar.addEventListener('click', function () {
+        const pacote = { text: texto };
+        const png = arquivo();
+        if (png && navigator.canShare && navigator.canShare({ files: [png] })) pacote.files = [png];
+        // Alguns apps não aceitam texto junto com a imagem: o texto também vai
+        // para a área de transferência, antes de o menu do aparelho abrir.
+        const copia = Promise.resolve(opcoes.copiar(texto));
+        avisar(['Escolha o WhatsApp, o LinkedIn ou outro app.']);
+        navigator.share(pacote).then(function () {
+          return copia.then(function (copiou) {
+            avisar([copiou ? 'Pronto. Se o texto não apareceu no post, cole: ele já está copiado.' : 'Pronto.']);
+          });
+        }).catch(function () { /* a pessoa fechou o menu */ });
+      });
+      botoes.append(compartilhar);
+    } else {
+      const linkedin = botao('Postar no LinkedIn', 'botao');
+      linkedin.addEventListener('click', function () {
+        const baixou = baixar();
+        Promise.resolve(opcoes.copiar(texto)).then(function (copiou) {
+          const abrirLinkedin = criar('a', '', 'Abrir o LinkedIn');
+          abrirLinkedin.href = 'https://www.linkedin.com/feed/';
+          abrirLinkedin.target = '_blank';
+          abrirLinkedin.rel = 'noopener';
+          let feito;
+          if (baixou && copiou) feito = 'Baixei a imagem e copiei o texto. ';
+          else if (baixou) feito = 'Baixei a imagem, mas não consegui copiar o texto: copie do quadro abaixo. ';
+          else if (copiou) feito = 'Copiei o texto. ';
+          else feito = 'Não consegui copiar: copie o texto do quadro abaixo. ';
+          avisar([feito + 'No LinkedIn, clique em “Começar um post”, cole o texto' +
+            (baixou ? ' e anexe a imagem ' + nomeArquivo : '') + '. ', abrirLinkedin]);
+        });
+      });
+      botoes.append(linkedin);
+    }
+
+    const whatsapp = criar('a', 'botao botao-discreto', 'Enviar no WhatsApp');
+    whatsapp.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+    whatsapp.target = '_blank';
+    whatsapp.rel = 'noopener';
+    if (!toque) {
+      whatsapp.addEventListener('click', function () {
+        avisar(['O WhatsApp abre com o texto e o link. Para mandar a imagem também, use “Baixar imagem” e anexe o arquivo.']);
+      });
+    }
+
+    const baixarImagem = botao('Baixar imagem', 'botao botao-discreto');
+    baixarImagem.addEventListener('click', function () {
+      if (baixar()) avisar(['Baixei a imagem ' + nomeArquivo + '.']);
+    });
+    if (!canvas) baixarImagem.hidden = true;
+
+    const copiarTexto = botao('Copiar texto', 'botao botao-discreto');
+    copiarTexto.addEventListener('click', function () { opcoes.copiar(texto, copiarTexto); });
+
+    botoes.append(whatsapp, baixarImagem, copiarTexto);
+    return area;
+  }
+
   function numero(lista, rotulo, valor, detalhe) {
     const grupo = criar('div', 'final-numero');
     const dd = criar('dd', '', valor);
@@ -654,8 +795,8 @@
     icone.innerHTML = ICONES[registro.concluido ? 'certo' : 'errado'];
     let frase;
     if (registro.concluido) frase = 'Tudo certo!';
-    else if (registro.desistiu) frase = 'Você desistiu. A solução está embaixo de cada linha errada.';
-    else frase = 'Terminou com ' + registro.acertos + ' de ' + registro.total + ' certas.';
+    else if (registro.desistiu) frase = 'Você desistiu. A solução de cada linha errada está na tabela, e a conta inteira, logo abaixo dela.';
+    else frase = 'Terminou com ' + registro.acertos + ' de ' + registro.total + ' respostas certas.';
     titulo.append(icone, criar('strong', '', frase));
     caixaFinal.append(titulo);
 
@@ -675,45 +816,13 @@
       caixaFinal.append(criar('p', 'dica', 'Você usou uma ordem diferente da do maior para o menor, e ela também vale: nenhum bloco sobrepõe outro.'));
     }
 
-    const acoes = criar('div', 'acoes compartilhar');
-    if (registro.concluido) {
-      const texto = Desafio.textoParaCompartilhar(exercicio, registro);
-      const previa = criar('div', 'previa');
-      previa.append(criar('p', 'dica', 'Desafie alguém: o texto mostra o seu tempo e cada conferência, sem as respostas.'));
-      previa.append(criar('pre', 'previa-texto', texto));
+    if (registro.concluido) caixaFinal.append(areaDeCompartilhar(registro));
 
-      const compartilhar = botao('Compartilhar resultado', 'botao');
-      compartilhar.addEventListener('click', function () {
-        if (navigator.share && window.matchMedia && matchMedia('(pointer: coarse)').matches) {
-          navigator.share({ text: texto }).catch(function () { /* a pessoa desistiu de compartilhar */ });
-        } else {
-          opcoes.copiar(texto, compartilhar);
-        }
-      });
-
-      const whatsapp = criar('a', 'botao botao-discreto', 'Enviar no WhatsApp');
-      whatsapp.href = 'https://wa.me/?text=' + encodeURIComponent(texto);
-      whatsapp.target = '_blank';
-      whatsapp.rel = 'noopener';
-
-      const nota = criar('p', 'dica nota-linkedin', 'Copiei o resultado. No LinkedIn, cole no texto do post.');
-      nota.hidden = true;
-      const linkedin = criar('a', 'botao botao-discreto', 'Postar no LinkedIn');
-      linkedin.href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(Desafio.linkDoExercicio(exercicio));
-      linkedin.target = '_blank';
-      linkedin.rel = 'noopener';
-      linkedin.addEventListener('click', function () {
-        opcoes.copiar(texto, linkedin);
-        nota.hidden = false;
-      });
-      acoes.append(compartilhar, whatsapp, linkedin);
-      caixaFinal.append(acoes, nota, previa);
-    } else {
-      caixaFinal.append(acoes);
-    }
-
-    const conta = botao('Ver a conta passo a passo', 'botao botao-discreto');
-    conta.addEventListener('click', function () { opcoes.abrirNoPlanejador(estadoDoExercicio()); });
+    // A conta fica nesta mesma aba, logo abaixo da tabela.
+    const acoes = criar('div', 'acoes final-acoes');
+    const conta = botao('Ver a conta passo a passo', registro.concluido ? 'botao botao-discreto' : 'botao');
+    conta.id = 'ver-solucao';
+    conta.addEventListener('click', function () { TelaSolucao.abrir(true); });
     acoes.append(conta);
 
     if (exercicio.tipo === 'treino') {
@@ -725,12 +834,17 @@
       hojeLink.href = '#desafio';
       acoes.append(hojeLink);
     }
+    caixaFinal.append(acoes);
 
     if (exercicio.tipo === 'desafio' && doDiaDeHoje()) {
       const proximo = criar('p', 'proximo-desafio');
       caixaFinal.append(proximo);
       ligarContagem(proximo);
     }
+
+    TelaSolucao.preparar(exercicio, registro);
+    // Quem desistiu quer ver a conta: a solução já aparece aberta.
+    if (registro.desistiu) TelaSolucao.abrir(false);
 
     if (agora) {
       caixaFinal.focus({ preventScroll: true });
@@ -752,7 +866,7 @@
     item('Concluídos', String(e.concluidos));
     item('Sequência', plural(e.sequencia, 'dia', 'dias'));
     item('Melhor sequência', plural(e.melhorSequencia, 'dia', 'dias'));
-    item('Melhor tempo', e.melhorTempo === null ? 'ainda não tem' : Desafio.formatarTempo(e.melhorTempo));
+    item('Melhor tempo', e.melhorTempo === null ? 'nenhum ainda' : Desafio.formatarTempo(e.melhorTempo));
   }
 
   function desenharFaixa() {
@@ -766,7 +880,7 @@
     texto.append(criar('strong', '', 'Desafio do dia #' + ex.numero));
     if (feito && feito.concluido) {
       const sequencia = Desafio.estatisticas(dias(), dia).sequencia;
-      texto.append(' Você concluiu em ' + Desafio.formatarTempo(feito.segundos) + ', ' + Desafio.textoDosErros(feito.erros) + '.' +
+      texto.append(' Você concluiu em ' + Desafio.formatarTempo(feito.segundos) + ', ' + Desafio.comErros(feito.erros) + '.' +
         (sequencia > 1 ? ' Sequência de ' + sequencia + ' dias.' : '') + ' Amanhã tem outro.');
     } else if (feito) {
       texto.append(' Você já jogou o de hoje. Amanhã tem outro.');
@@ -807,6 +921,13 @@
 
   function iniciar(config) {
     opcoes = Object.assign(opcoes, config);
+    TelaSolucao.iniciar({
+      abrirNoPlanejador: function () { opcoes.abrirNoPlanejador(estadoDoExercicio()); },
+      aoFechar: function () {
+        const voltar = document.getElementById('ver-solucao');
+        if (voltar) voltar.focus();
+      }
+    });
 
     el.jogar.addEventListener('click', comecar);
     el.abrirRegras.addEventListener('click', function () { abrirRegras(false); });
