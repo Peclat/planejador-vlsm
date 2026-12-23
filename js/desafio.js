@@ -524,6 +524,11 @@
     return n === null ? null : n - diaNumero(PRIMEIRO_DIA) + 1;
   }
 
+  // O contrário de diaNumero: dias desde 1970-01-01 -> "2026-12-22".
+  function dataDoDiaNumero(n) {
+    return new Date(n * 86400000).toISOString().slice(0, 10);
+  }
+
   function formatarTempo(segundos) {
     const total = Math.max(0, Math.round(segundos));
     const h = Math.floor(total / 3600);
@@ -611,6 +616,37 @@
     };
   }
 
+  /*
+   * Os desafios dos dias anteriores, de ontem até o #1, com a situação de
+   * cada um neste navegador. Só lê os registros, não grava nada.
+   * dias = { '2026-12-22': registro }; comecados = datas com partida em
+   * andamento. situacao: 'concluido', 'desistiu', 'incompleto' (registro
+   * antigo, de uma conferência só, que não fechou), 'andamento' ou 'novo'.
+   * noDia diz se foi jogado no próprio dia, o único que entra no histórico.
+   */
+  function desafiosAnteriores(hoje, dias, comecados) {
+    const ultimo = diaNumero(hoje);
+    const primeiro = diaNumero(PRIMEIRO_DIA);
+    const lista = [];
+    if (ultimo === null) return lista;
+    const emAndamento = new Set(comecados || []);
+    for (let n = ultimo - 1; n >= primeiro; n--) {
+      const data = dataDoDiaNumero(n);
+      const r = dias && dias[data];
+      const item = { data: data, numero: n - primeiro + 1, situacao: 'novo', segundos: null, erros: null, noDia: false };
+      if (r && typeof r === 'object') {
+        item.situacao = concluiu(r) ? 'concluido' : r.desistiu ? 'desistiu' : 'incompleto';
+        item.segundos = typeof r.segundos === 'number' ? r.segundos : null;
+        item.erros = r.v === 2 && Number.isInteger(r.erros) ? r.erros : 0;
+        item.noDia = r.jogadoEm === data;
+      } else if (emAndamento.has(data)) {
+        item.situacao = 'andamento';
+      }
+      lista.push(item);
+    }
+    return lista;
+  }
+
   function linkDoExercicio(exercicio) {
     if (exercicio.tipo === 'desafio') return ENDERECO + '#desafio=' + exercicio.data;
     return ENDERECO + '#treino=' + exercicio.semente + '&nivel=' + exercicio.nivel;
@@ -685,6 +721,7 @@
     formatarTempo: formatarTempo,
     normalizarRegistro: normalizarRegistro,
     estatisticas: estatisticas,
+    desafiosAnteriores: desafiosAnteriores,
     linkDoExercicio: linkDoExercicio,
     textoDosErros: textoDosErros,
     comErros: comErros,

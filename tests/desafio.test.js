@@ -335,6 +335,54 @@ test('registro antigo, de uma conferência só, continua abrindo', () => {
   assert.equal(Desafio.estatisticas({ '2026-12-22': { acertos: 5, total: 6, segundos: 80, jogadoEm: '2026-12-22' } }, '2026-12-22').concluidos, 0);
 });
 
+test('desafios anteriores: de ontem até o #1, sem o de hoje', () => {
+  assert.deepEqual(Desafio.desafiosAnteriores('2026-12-22', {}, []), []);
+  assert.deepEqual(Desafio.desafiosAnteriores('2026-12-01', {}, []), []);
+  assert.deepEqual(Desafio.desafiosAnteriores('não é data', {}, []), []);
+  assert.deepEqual(Desafio.desafiosAnteriores('2026-12-23', undefined, undefined), [
+    { data: '2026-12-22', numero: 1, situacao: 'novo', segundos: null, erros: null, noDia: false }
+  ]);
+
+  // Na virada do ano, as datas seguem o calendário e o número segue a data.
+  const janeiro = Desafio.desafiosAnteriores('2027-01-05', {}, []);
+  assert.equal(janeiro.length, 14);
+  assert.deepEqual(janeiro.slice(0, 6).map((d) => d.data),
+    ['2027-01-04', '2027-01-03', '2027-01-02', '2027-01-01', '2026-12-31', '2026-12-30']);
+  assert.deepEqual(janeiro.map((d) => d.numero), [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  for (const d of janeiro) assert.equal(d.numero, Desafio.numeroDoDesafio(d.data));
+  // 2028 é bissexto: o 29 de fevereiro aparece.
+  assert.equal(Desafio.desafiosAnteriores('2028-03-01', {}, [])[0].data, '2028-02-29');
+});
+
+test('desafios anteriores: a situação de cada dia vem dos registros salvos, que não mudam', () => {
+  const dias = {
+    '2026-12-22': { v: 2, concluido: true, desistiu: false, segundos: 135, erros: 1, jogadoEm: '2026-12-22' },
+    // Jogado por link dias depois: aparece na lista, mas não conta no histórico.
+    '2026-12-23': { v: 2, concluido: false, desistiu: true, segundos: 400, erros: 3, jogadoEm: '2026-12-25' },
+    // Registros antigos, de uma conferência só.
+    '2026-12-24': { acertos: 6, total: 6, segundos: 95, jogadoEm: '2026-12-24' },
+    '2026-12-25': { acertos: 4, total: 6, segundos: 80, jogadoEm: '2026-12-25' },
+    // O de hoje fica fora da lista.
+    '2026-12-28': { v: 2, concluido: true, segundos: 60, erros: 0, jogadoEm: '2026-12-28' }
+  };
+  const copia = JSON.parse(JSON.stringify(dias));
+  const lista = Desafio.desafiosAnteriores('2026-12-28', dias, ['2026-12-26', '2026-12-22', '2026-12-28']);
+  assert.deepEqual(dias, copia);
+
+  const por = Object.fromEntries(lista.map((d) => [d.data, d]));
+  assert.deepEqual(lista.map((d) => d.data), ['2026-12-27', '2026-12-26', '2026-12-25', '2026-12-24', '2026-12-23', '2026-12-22']);
+  assert.deepEqual(por['2026-12-22'], { data: '2026-12-22', numero: 1, situacao: 'concluido', segundos: 135, erros: 1, noDia: true });
+  // Quem já terminou não volta para "em andamento".
+  assert.equal(por['2026-12-23'].situacao, 'desistiu');
+  assert.equal(por['2026-12-23'].noDia, false);
+  assert.deepEqual([por['2026-12-24'].situacao, por['2026-12-24'].erros, por['2026-12-24'].segundos], ['concluido', 0, 95]);
+  assert.equal(por['2026-12-25'].situacao, 'incompleto');
+  assert.equal(por['2026-12-26'].situacao, 'andamento');
+  assert.equal(por['2026-12-27'].situacao, 'novo');
+  // O histórico continua contando só o que foi feito no próprio dia.
+  assert.equal(Desafio.estatisticas(dias, '2026-12-28').jogados, 4);
+});
+
 test('texto para compartilhar: tempo, erros e conferências, sem respostas e sem emoji', () => {
   const ex = Desafio.desafioDoDia('2026-12-22');
   const partida = {

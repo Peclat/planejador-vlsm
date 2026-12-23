@@ -85,7 +85,8 @@ O desafio é a página inicial. Aparecem uma rede base e 5 ou 6 setores, e eu re
 - Uma barra da rede base se preenche com os blocos que vou digitando e mostra quando dois deles se sobrepõem.
 - No fim, no topo da tela, aparecem o tempo, os erros, a sequência de dias, a imagem para compartilhar e quanto falta para o próximo desafio.
 - **Ver a conta passo a passo** mostra a solução ali mesmo, embaixo da tabela: um setor por vez, com a conta, onde o bloco começa, a minha resposta ao lado da certa e a barra da rede se preenchendo. Quem desiste já encontra a solução aberta. Dali, um link leva o mesmo exercício para o planejador, com os comandos Cisco.
-- O histórico (desafios feitos, sequência de dias e melhor tempo) fica salvo só no navegador.
+- **Desafios anteriores** lista os desafios dos outros dias, do mais recente até o #1, com o meu resultado em cada um: concluído com o tempo e os erros, desisti, em andamento ou ainda não jogado. Quem perdeu um dia joga ali o mesmo exercício que todo mundo recebeu. O resultado fica salvo, mas só o desafio feito no próprio dia entra no histórico e na sequência.
+- O histórico (desafios feitos, sequência de dias e melhor tempo) e o resultado de cada dia ficam salvos só no navegador.
 - **Treinar mais** gera exercícios novos em três níveis: fácil (3 ou 4 setores num /24), médio (5 ou 6) e difícil (6 a 8 setores num /23 ou /22). Cada treino tem um link próprio, então dá para mandar o mesmo exercício para outra pessoa.
 
 ![Desafio do dia corrigido: cinco respostas certas, uma delas fora da ordem do maior para o menor, e uma errada com o motivo](imagens/desafio.png)
@@ -96,6 +97,7 @@ No fim, a página desenha uma imagem do resultado, no formato 4:5 que ocupa mais
 
 - No celular, **Compartilhar imagem** abre o menu do aparelho com a imagem e o texto juntos, para o WhatsApp, o LinkedIn ou outro app.
 - No computador, **Postar no LinkedIn** baixa a imagem e copia o texto; no LinkedIn, é só começar um post, colar e anexar. **Enviar no WhatsApp** abre a conversa com o texto e o link.
+- O link no fim do texto abre o desafio daquele dia, então quem vê o post dias depois joga o mesmo exercício.
 
 O texto que vai junto:
 
@@ -146,7 +148,7 @@ Os testes usam o `node:test`, do Node 18 em diante:
 npm test
 ```
 
-Os valores esperados nos testes do cálculo foram calculados à mão, inclusive o exemplo inteiro e os comandos gerados para ele. Os testes do desafio geram 400 exercícios de cada nível e 365 desafios do dia seguidos e conferem que todos têm solução. Também conferem que o mesmo dia dá o mesmo desafio, que o dia seguinte dá outro, que a troca acontece à meia-noite de Brasília com o aparelho em outros fusos, e cada tipo de erro da correção. A solução passo a passo, o bloco de cada linha do formulário, o tutorial e as ajudas têm testes com contas feitas à mão, e o texto e a imagem do resultado têm testes que conferem que a rede, os setores e as respostas não aparecem neles.
+Os valores esperados nos testes do cálculo foram calculados à mão, inclusive o exemplo inteiro e os comandos gerados para ele. Os testes do desafio geram 400 exercícios de cada nível e 365 desafios do dia seguidos e conferem que todos têm solução. Também conferem que o mesmo dia dá o mesmo desafio, que o dia seguinte dá outro, que a troca acontece à meia-noite de Brasília com o aparelho em outros fusos, e cada tipo de erro da correção. A lista de desafios anteriores é testada na virada do ano e no 29 de fevereiro, e um teste confere que ela só lê os resultados salvos, sem mudar nada neles. A solução passo a passo, o bloco de cada linha do formulário, o tutorial e as ajudas têm testes com contas feitas à mão, e o texto e a imagem do resultado têm testes que conferem que a rede, os setores e as respostas não aparecem neles.
 
 ## Arquivos
 

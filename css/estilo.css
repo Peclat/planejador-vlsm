@@ -2435,6 +2435,94 @@ fieldset {
   margin-top: 10px;
 }
 
+/* Desafios anteriores: uma linha por dia, a mais recente em cima */
+
+#titulo-anteriores:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.anteriores-lista {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anterior {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(10rem, 13rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 14px;
+  color: var(--tinta);
+  text-decoration: none;
+  background: var(--pagina);
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+
+.anterior:hover {
+  border-color: var(--linha-forte);
+}
+
+/* O desafio que está aberto lá em cima. */
+.anterior[aria-current="true"] {
+  padding-left: 11px;
+  border-color: var(--destaque);
+  border-left-width: 4px;
+}
+
+.anterior-numero {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.anterior-data {
+  font-size: 0.875rem;
+  color: var(--tinta-2);
+}
+
+.anterior-situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.anterior-situacao .icone {
+  display: inline-flex;
+  flex: none;
+  color: var(--tinta-2);
+}
+
+.situacao-concluido .icone {
+  color: var(--certo);
+}
+
+.situacao-desistiu .icone,
+.situacao-incompleto .icone {
+  color: var(--erro-texto);
+}
+
+.anterior-acao {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--destaque);
+  white-space: nowrap;
+}
+
+.anterior:hover .anterior-acao {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.botao-texto.anteriores-mais {
+  margin: 10px 0 0;
+}
+
 /* Como jogar */
 
 .regras {
@@ -2861,11 +2949,39 @@ fieldset {
   .cadeia {
     font-size: 0.8125rem;
   }
+
+  /* No celular, a situação desce para a segunda linha. */
+  .anterior {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "numero data acao"
+      "numero situacao situacao";
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 10px 12px;
+  }
+
+  .anterior[aria-current="true"] {
+    padding-left: 9px;
+  }
+
+  .anterior-numero { grid-area: numero; }
+  .anterior-data { grid-area: data; }
+  .anterior-situacao { grid-area: situacao; }
+  .anterior-acao { grid-area: acao; }
 }
 
 @media (max-width: 360px) {
   .binario-bits {
     font-size: 0.6875rem;
+  }
+
+  /* Na tela bem estreita, a situação usa a largura toda da linha. */
+  .anterior {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "numero data acao"
+      "situacao situacao situacao";
   }
 }
 
@@ -2920,7 +3036,9 @@ fieldset {
   .solucao-topo .botao,
   .tutorial-navegacao,
   .compartilhar-area,
-  .dica-clique {
+  .dica-clique,
+  .anteriores-mais,
+  .anterior-acao {
     display: none;
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Tela do desafio: o desafio do dia e os treinos.
+ * Tela do desafio: o desafio do dia, os desafios anteriores e os treinos.
  *
  * O jogo segue até todas as respostas ficarem certas, e cada conferência
  * com erro soma Desafio.PENALIDADE segundos ao tempo. O tempo é contado a
@@ -50,6 +50,10 @@
     desistirNao: $('#desistir-nao'),
     resultado: $('#desafio-resultado'),
     numeros: $('#numeros'),
+    anteriores: $('#anteriores'),
+    anterioresTitulo: $('#titulo-anteriores'),
+    anterioresLista: $('#anteriores-lista'),
+    anterioresMais: $('#anteriores-mais'),
     treino: document.querySelectorAll('.treino-botoes [data-nivel]')
   };
 
@@ -57,8 +61,16 @@
   const ICONES = {
     certo: '<svg ' + SVG + '><circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.3l2.1 2.1 4-4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     errado: '<svg ' + SVG + '><circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-    aviso: '<svg ' + SVG + '><path d="M8 1.9 14.9 14H1.1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.3v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="currentColor"/></svg>'
+    aviso: '<svg ' + SVG + '><path d="M8 1.9 14.9 14H1.1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.3v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="currentColor"/></svg>',
+    relogio: '<svg ' + SVG + '><circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    vazio: '<svg ' + SVG + '><circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
   };
+
+  // Desafios anteriores: a lista mostra uma semana e cresce aos poucos.
+  const ANTERIORES_NO_COMECO = 7;
+  const ANTERIORES_A_MAIS = 14;
+  const ICONE_DA_SITUACAO = { concluido: 'certo', desistiu: 'errado', incompleto: 'errado', andamento: 'relogio', novo: 'vazio' };
+  const ACAO_DA_SITUACAO = { novo: 'Jogar', andamento: 'Continuar' };
 
   let opcoes = { faixa: null, abrirNoPlanejador: null, copiar: null };
   let exercicio = null;
@@ -68,6 +80,10 @@
   let contagem = null;
   let esperaMapa = null;
   let sumirPenalidade = null;
+  let anterioresVisiveis = ANTERIORES_NO_COMECO;
+  // A pessoa escolheu um desafio na lista: quando ele abrir, a página sobe até ele.
+  let levarAoDesafio = false;
+  let diaDaSemana = null;
 
   // ---------- utilidades ----------
 
@@ -225,12 +241,12 @@
     let rotulo;
     if (ex.tipo === 'treino') rotulo = 'Treino · nível ' + Desafio.NIVEIS[ex.nivel].nome;
     else if (doDiaDeHoje()) rotulo = 'Desafio do dia #' + ex.numero + ' · ' + dataPorExtenso(ex.data, false);
-    else rotulo = 'Desafio #' + ex.numero + ' · ' + Desafio.dataBR(ex.data) + ', de outro dia';
+    else rotulo = 'Desafio anterior #' + ex.numero + ' · ' + Desafio.dataBR(ex.data);
     el.rotulo.textContent = jogando ? rotulo : '';
     el.rotulo.hidden = !jogando;
     if (jogando) el.titulo.textContent = 'Divida ' + ex.redeBase + ' entre ' + ex.setores.length + ' setores';
     else if (ex.tipo === 'treino') el.titulo.textContent = 'Treino';
-    else el.titulo.textContent = doDiaDeHoje() ? 'Desafio do dia' : 'Desafio de outro dia';
+    else el.titulo.textContent = doDiaDeHoje() ? 'Desafio do dia' : 'Desafio anterior';
   }
 
   // Os octetos que todo bloco da rede base repete: num /24, "172.27.61.".
@@ -460,15 +476,14 @@
       el.inicioData.textContent = 'Exercício novo, fora do histórico.';
     } else {
       el.inicioNumero.textContent = '#' + ex.numero;
-      el.inicioData.textContent = doDiaDeHoje()
-        ? dataPorExtenso(ex.data, true)
-        : Desafio.dataBR(ex.data) + ', de outro dia. Não entra no histórico.';
+      el.inicioData.textContent = dataPorExtenso(ex.data, true);
     }
     const n = ex.setores.length;
     el.inicioChamada.textContent = (doDiaDeHoje() ? 'Hoje, uma rede para dividir entre ' : 'Uma rede para dividir entre ') +
       n + ' setores. Quanto tempo você leva?';
     el.inicioDica.textContent = 'O relógio começa quando você clicar em Jogar. Cada conferência com erro soma ' +
-      Desafio.PENALIDADE + ' segundos.';
+      Desafio.PENALIDADE + ' segundos.' +
+      (ex.tipo === 'desafio' && !doDiaDeHoje() ? ' Por ser de outro dia, não conta no histórico nem na sequência.' : '');
   }
 
   function comecar() {
@@ -481,6 +496,7 @@
       comecouEm: hoje()
     };
     salvarAndamento();
+    desenharAnteriores();
     mostrarJogo();
     const primeiro = el.linhas.querySelector('input');
     if (primeiro) {
@@ -599,6 +615,7 @@
     partida = null;
     mostrarFinal(registro, true);
     desenharEstatisticas();
+    desenharAnteriores();
     desenharFaixa();
   }
 
@@ -834,6 +851,12 @@
       hojeLink.href = '#desafio';
       acoes.append(hojeLink);
     }
+    // Quem terminou e quer mais: um desafio de outro dia que ainda não fez.
+    if (exercicio.tipo === 'desafio' && primeiroAnteriorPendente(listaDeAnteriores()) >= 0) {
+      const outro = botao(doDiaDeHoje() ? 'Jogar um desafio anterior' : 'Jogar outro desafio anterior', 'botao botao-discreto');
+      outro.addEventListener('click', irParaAnteriores);
+      acoes.append(outro);
+    }
     caixaFinal.append(acoes);
 
     if (exercicio.tipo === 'desafio' && doDiaDeHoje()) {
@@ -867,6 +890,111 @@
     item('Sequência', plural(e.sequencia, 'dia', 'dias'));
     item('Melhor sequência', plural(e.melhorSequencia, 'dia', 'dias'));
     item('Melhor tempo', e.melhorTempo === null ? 'nenhum ainda' : Desafio.formatarTempo(e.melhorTempo));
+  }
+
+  // ---------- desafios anteriores ----------
+
+  // Lê os mesmos registros do histórico, sem mudar nada neles.
+  function listaDeAnteriores() {
+    const comecados = Object.keys(andamentos())
+      .filter(function (chave) { return chave.indexOf('desafio:') === 0; })
+      .map(function (chave) { return chave.slice('desafio:'.length); });
+    return Desafio.desafiosAnteriores(hoje(), dias(), comecados);
+  }
+
+  function pendente(item) {
+    return item.situacao === 'novo' || item.situacao === 'andamento';
+  }
+
+  // O primeiro da lista que a pessoa ainda não fez, sem contar o que está aberto.
+  function primeiroAnteriorPendente(lista) {
+    const aberto = exercicio && exercicio.tipo === 'desafio' ? exercicio.data : '';
+    return lista.findIndex(function (item) { return pendente(item) && item.data !== aberto; });
+  }
+
+  function textoDaSituacao(item) {
+    if (item.situacao === 'concluido') {
+      return item.segundos === null ? 'Concluído'
+        : 'Concluído em ' + Desafio.formatarTempo(item.segundos) + ', ' + Desafio.comErros(item.erros);
+    }
+    if (item.situacao === 'desistiu') return 'Você desistiu';
+    if (item.situacao === 'incompleto') return 'Terminou sem concluir';
+    if (item.situacao === 'andamento') return 'Em andamento';
+    return 'Ainda não jogado';
+  }
+
+  // "terça-feira, 22/12"; de outro ano, "terça-feira, 22/12/2026".
+  function dataDaLista(data) {
+    const p = data.split('-');
+    let semana = '';
+    try {
+      if (!diaDaSemana) diaDaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+      semana = diaDaSemana.format(new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])))) + ', ';
+    } catch (erro) {
+      // Navegador sem Intl: fica só a data.
+    }
+    return semana + p[2] + '/' + p[1] + (p[0] !== hoje().slice(0, 4) ? '/' + p[0] : '');
+  }
+
+  function desenharAnteriores() {
+    const lista = listaDeAnteriores();
+    el.anterioresLista.textContent = '';
+    el.anteriores.hidden = lista.length === 0;
+    if (!lista.length) {
+      el.anterioresMais.hidden = true;
+      return;
+    }
+    const aberto = exercicio && exercicio.tipo === 'desafio' ? exercicio.data : '';
+    // O desafio aberto sempre aparece na lista, mesmo que seja antigo.
+    const posicao = lista.findIndex(function (item) { return item.data === aberto; });
+    if (posicao >= anterioresVisiveis) anterioresVisiveis = posicao + 1;
+
+    for (const item of lista.slice(0, anterioresVisiveis)) {
+      const link = criar('a', 'anterior');
+      link.href = '#desafio=' + item.data;
+      link.dataset.data = item.data;
+      if (item.data === aberto) link.setAttribute('aria-current', 'true');
+
+      const numero = criar('span', 'anterior-numero');
+      // As partes escondidas só servem para o leitor de tela ler a linha como uma frase.
+      numero.append(criar('span', 'sr-only', 'Desafio '), '#' + item.numero, criar('span', 'sr-only', ', '));
+      const situacao = criar('span', 'anterior-situacao situacao-' + item.situacao);
+      const icone = criar('span', 'icone');
+      icone.innerHTML = ICONES[ICONE_DA_SITUACAO[item.situacao]];
+      situacao.append(icone, textoDaSituacao(item), criar('span', 'sr-only', '. '));
+      const data = criar('span', 'anterior-data', dataDaLista(item.data));
+      data.append(criar('span', 'sr-only', ': '));
+      link.append(numero, data, situacao, criar('span', 'anterior-acao', ACAO_DA_SITUACAO[item.situacao] || 'Ver resultado'));
+
+      const li = criar('li');
+      li.append(link);
+      el.anterioresLista.append(li);
+    }
+    const faltam = lista.length - anterioresVisiveis;
+    el.anterioresMais.hidden = faltam <= 0;
+    el.anterioresMais.textContent = 'Mostrar mais antigos (' + faltam + ')';
+  }
+
+  // Escolheu um desafio na lista: a página sobe até ele, pronto para jogar.
+  function irParaODesafio() {
+    el.titulo.closest('.painel').scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
+    let alvo;
+    if (!el.inicio.hidden) alvo = el.jogar;
+    else if (!el.resultado.hidden) alvo = el.resultado;
+    else alvo = el.linhas.querySelector('input');
+    if (alvo) alvo.focus({ preventScroll: true });
+  }
+
+  // Do fim do jogo até a lista, já no primeiro desafio que falta fazer.
+  function irParaAnteriores() {
+    const lista = listaDeAnteriores();
+    const primeiro = primeiroAnteriorPendente(lista);
+    if (primeiro >= anterioresVisiveis) anterioresVisiveis = primeiro + 1;
+    desenharAnteriores();
+    if (el.anteriores.hidden) return;
+    el.anteriores.scrollIntoView({ block: 'start', behavior: semMovimento() ? 'auto' : 'smooth' });
+    const alvo = primeiro >= 0 ? el.anterioresLista.querySelector('a[data-data="' + lista[primeiro].data + '"]') : null;
+    (alvo || el.anterioresTitulo).focus({ preventScroll: true });
   }
 
   function desenharFaixa() {
@@ -910,6 +1038,11 @@
     if (feito) mostrarFinal(feito, false);
     else if (salvo && typeof salvo.inicio === 'number') retomar(salvo);
     else mostrarInicio();
+    desenharAnteriores();
+    if (levarAoDesafio) {
+      levarAoDesafio = false;
+      irParaODesafio();
+    }
     // Primeira visita: as regras abrem sozinhas, antes do Jogar.
     if (!ler(CHAVE_REGRAS, false)) abrirRegras(true);
   }
@@ -989,6 +1122,28 @@
     for (const b of el.treino) {
       b.addEventListener('click', function () { irParaTreino(b.dataset.nivel); });
     }
+
+    // Cada desafio da lista é um link comum (#desafio=AAAA-MM-DD): dá para
+    // abrir numa aba nova ou copiar. No clique normal, a página sobe até ele.
+    el.anterioresLista.addEventListener('click', function (evento) {
+      const link = evento.target.closest('a.anterior');
+      if (!link || evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
+      if (link.hash === location.hash) {
+        // É o desafio que já está aberto: o endereço não muda, então só sobe até ele.
+        evento.preventDefault();
+        irParaODesafio();
+        return;
+      }
+      levarAoDesafio = true;
+    });
+    el.anterioresMais.addEventListener('click', function () {
+      const antes = anterioresVisiveis;
+      anterioresVisiveis += ANTERIORES_A_MAIS;
+      desenharAnteriores();
+      // O foco vai para o primeiro que apareceu agora.
+      const novo = el.anterioresLista.querySelectorAll('a.anterior')[antes];
+      (novo || el.anterioresTitulo).focus();
+    });
   }
 
   globalThis.TelaDesafio = { iniciar: iniciar, abrir: abrir, sair: sair, desenharFaixa: desenharFaixa };
